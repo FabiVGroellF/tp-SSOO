@@ -1,0 +1,7 @@
+Probar conexion entre Kernel y CPU
+Cómo probarlo
+Vas al módulo kernel y lo levantás:
+go run kernel.go config.go conexion.go
+
+En otra terminal, vas al módulo con cliente.go:
+go run cliente.go
