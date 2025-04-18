@@ -7,11 +7,8 @@ import (
 	"os"
 
 	"github.com/sisoputnfrba/tp-golang/memoria/globals"
+	"github.com/sisoputnfrba/tp-golang/utils/archivo1"
 )
-
-type Mensaje struct {
-	Mensaje string `json:"mensaje"`
-}
 
 func InitConfiguracion(filepath string) *globals.Config {
 	// Inicializa la configuración del sistema
@@ -29,13 +26,10 @@ func InitConfiguracion(filepath string) *globals.Config {
 	return Configuracion
 }
 
-func Recive_message(w http.ResponseWriter, request *http.Request) {
-	// Aquí se recibiría el mensaje del kernel
-	// Por ejemplo, podrías leer el cuerpo de la solicitud y procesarlo
+func RecibirMessage(w http.ResponseWriter, request *http.Request) {
 	decoder := json.NewDecoder(request.Body)
 	log.Println("Recibiendo mensaje")
-	log.Println(request.Body)
-	var mensaje Mensaje
+	var mensaje archivo1.Mensaje
 	err := decoder.Decode(&mensaje)
 	if err != nil {
 		log.Printf("Error al decodificar el mensaje: %v", err.Error())

@@ -1,26 +1,22 @@
 package utils
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
-	"os"
-	"bytes"
 	"net/http"
+	"os"
 
 	"github.com/sisoputnfrba/tp-golang/cpu/globals"
+	"github.com/sisoputnfrba/tp-golang/utils/archivo1"
 )
 
-type Mensaje struct {
-	Mensaje string `json:"mensaje"`
-}
 
 func InitConfiguracion(filepath string) *globals.Config {
 	// Inicializa la configuración del sistema
-	// Aquí se pueden cargar configuraciones desde un archivo o establecer valores por defecto
-	// Por ejemplo, podrías usar un paquete como "encoding/json" para leer un archivo JSON de configuración
 	var Configuracion *globals.Config
-	// En este caso, simplemente inicializamos la configuración con valores por defecto
 	
 	configFile, err := os.Open(filepath)
 	if err != nil {
@@ -34,19 +30,27 @@ func InitConfiguracion(filepath string) *globals.Config {
 }
 
 func EnviarMensaje(ip string, puerto string, mensajeTXT string) {
-	// Aquí se implementaría la lógica para enviar un mensaje a otro proceso
-	// Podrías usar un socket TCP o UDP, dependiendo
-	mensaje := Mensaje{Mensaje: mensajeTXT}
+	// Crear el mensaje a enviar
+	mensaje := archivo1.Mensaje{Mensaje: mensajeTXT}
 	body, err := json.Marshal(mensaje)
 	if err != nil {
 		log.Fatalf("Error al codificar el mensaje: %v", err)
 	}
-	log.Printf("http://%s:%s/memoria/recive_message", ip, puerto)
-	url := fmt.Sprintf("http://%s:%s/memoria/recive_message", ip, puerto)
+	
+	// Enviar el mensaje a la dirección IP y puerto especificados
+	url := fmt.Sprintf("http://%s:%s/memoria/recibir_mensaje", ip, puerto)
 	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
 	if err != nil {
 		log.Fatalf("Error al enviar el mensaje: %v", err)
 	}
+	defer response.Body.Close()
 
-	log.Printf("Mensaje enviado a %s:%s, respuesta: %s", ip, puerto, response.Status)
+	// Leer la respuesta del servidor
+	responseBody, err := io.ReadAll(response.Body)
+	if err != nil {
+		log.Fatalf("Error al leer la respuesta: %v", err)
+	}
+
+	// Log de la respuesta
+	log.Printf("Mensaje enviado a %s:%s, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
 }
