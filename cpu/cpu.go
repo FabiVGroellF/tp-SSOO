@@ -5,13 +5,19 @@ import (
 	"fmt"
 	"log"
 	"net"
+
+	"github.com/sisoputnfrba/tp-golang/cpu/globals"
+	"github.com/sisoputnfrba/tp-golang/cpu/utils"
 )
 
 func main() {
 	// Dirección del kernel (hardcodeada o leída de config)
-	direccionKernel := "127.0.0.1:8080"
 
-	conn, err := net.Dial("tcp", direccionKernel)
+	globals.ClientConfig = utils.InitConfiguracion("./utils/config.json")
+
+	utils.EnviarMensaje(globals.ClientConfig.Ip_mem, globals.ClientConfig.Port_mem, "INSTRUCCION_CPU_1")
+
+	conn, err := net.Dial("tcp", globals.ClientConfig.Ip_ker)
 	if err != nil {
 		log.Fatalf("CPU no se pudo conectar al kernel: %v", err)
 	}
@@ -21,7 +27,7 @@ func main() {
 
 	// Simula enviar una instrucción o mensaje
 	mensaje := "INSTRUCCION_CPU_1"
-	fmt.Fprintf(conn, mensaje+"\n")
+	fmt.Fprintf(conn, "%s\n", mensaje)
 
 	// Recibe respuesta
 	respuesta, _ := bufio.NewReader(conn).ReadString('\n')

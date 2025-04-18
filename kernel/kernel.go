@@ -19,7 +19,7 @@ func main() {
 
 	listener, err := net.Listen("tcp", direccion)
 	if err != nil {
-		log.Fatalf("Error al escuchar en el puerto: %v", puerto, err)
+		log.Fatalf("Error al escuchar en el puerto: %v \n %s", puerto, err)
 	}
 	defer listener.Close()
 
@@ -28,7 +28,7 @@ func main() {
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
-			log.Println("Error al aceptar la conexion: %v", err)
+			log.Printf("Error al aceptar la conexion: %v", err)
 			continue
 		}
 		go manejarConexion(conn)
