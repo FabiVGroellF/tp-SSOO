@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -13,7 +12,7 @@ import (
 func main() {
 
 	globals.ClientConfig = utils.InitConfiguracion("./utils/config.json")
-	fmt.Println("Memoria escuchando en el puerto:", globals.ClientConfig.Port_memory)
+	log.Println("Memoria escuchando en el puerto:", globals.ClientConfig.Port_memory)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/recibir_mensaje", utils.RecibirMessage)

@@ -1,7 +1,7 @@
 package main
 
 import (
-	"fmt"
+	"log"
 
 	"github.com/sisoputnfrba/tp-golang/cpu/globals"
 	"github.com/sisoputnfrba/tp-golang/cpu/utils"
@@ -9,7 +9,7 @@ import (
 
 func main() {
 	globals.ClientConfig = utils.InitConfiguracion("./utils/config.json")
-	fmt.Println("CPU configurada con puerto:", globals.ClientConfig.Port_cpu)
+	log.Println("CPU configurada con puerto:", globals.ClientConfig.Port_cpu)
 
 	utils.EnviarMensaje(globals.ClientConfig.Ip_mem, globals.ClientConfig.Port_mem, "Hola Memoria, soy CPU")
 

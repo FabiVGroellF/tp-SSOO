@@ -55,7 +55,7 @@ func EnviarMensaje(ip string, puerto int, mensajeTXT string) {
 	log.Printf("Mensaje enviado a %s:%v, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
 }
 
-func EnviarContactoInicial(ip string, puerto string, nombreIO string) {
+/*func EnviarContactoInicial(ip string, puerto string, nombreIO string) {
 	// Crear el handshake inicial a enviar
 	handshake := archivo1.ContactoIOaK{
 		Nombre: nombreIO, 
@@ -73,7 +73,7 @@ func EnviarContactoInicial(ip string, puerto string, nombreIO string) {
 		log.Fatalf("Error al enviar el handshake inicial: %v", err)
 	}
 	defer response.Body.Close()
-/*
+
 	// Leer la respuesta del servidor
 	responseBody, err := io.ReadAll(response.Body)
 	if err != nil {
@@ -82,5 +82,4 @@ func EnviarContactoInicial(ip string, puerto string, nombreIO string) {
 
 	// Log de la respuesta
 	log.Printf("Mensaje enviado a %s:%s, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
-*/
-}
+}*/
