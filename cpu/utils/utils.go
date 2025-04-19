@@ -29,7 +29,7 @@ func InitConfiguracion(filepath string) *globals.Config {
 	return Configuracion
 }
 
-func EnviarMensaje(ip string, puerto string, mensajeTXT string) {
+func EnviarMensaje(ip string, puerto int, mensajeTXT string) {
 	// Crear el mensaje a enviar
 	mensaje := archivo1.Mensaje{Mensaje: mensajeTXT}
 	body, err := json.Marshal(mensaje)
@@ -38,7 +38,7 @@ func EnviarMensaje(ip string, puerto string, mensajeTXT string) {
 	}
 	
 	// Enviar el mensaje a la dirección IP y puerto especificados
-	url := fmt.Sprintf("http://%s:%s/memoria/recibir_mensaje", ip, puerto)
+	url := fmt.Sprintf("http://%s:%v/recibir_mensaje", ip, puerto)
 	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
 	if err != nil {
 		log.Fatalf("Error al enviar el mensaje: %v", err)
@@ -52,5 +52,5 @@ func EnviarMensaje(ip string, puerto string, mensajeTXT string) {
 	}
 
 	// Log de la respuesta
-	log.Printf("Mensaje enviado a %s:%s, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
+	log.Printf("Mensaje enviado a %s:%v, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
 }

@@ -1,7 +1,7 @@
 package globals
 
 type Config struct {
-	Port_memory string `json:"port_memory"`
+	Port_memory int `json:"port_memory"`
 	Ip_memory  string `json:"ip_memory"`
 	Memory_size int    `json:"memory_size"`
 	Page_size  int    `json:"page_size"`

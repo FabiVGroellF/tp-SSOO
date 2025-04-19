@@ -1,37 +1,28 @@
 package main
 
 import (
-	"fmt"
 	"log"
-	"net"
+	"net/http"
+	"strconv"
+
+	"github.com/sisoputnfrba/tp-golang/kernel/globals"
+	"github.com/sisoputnfrba/tp-golang/kernel/utils"
 )
 
 func main() {
-	fmt.Println("Inicializando Kernel ...")
+	globals.ClientConfig = utils.InitConfiguracion("./utils/config.json")
 
-	config := leerConfig("kernel.config")
-	validarConfig(config, []string{"PUERTO_ESCUCHA"})
+	utils.EnviarMensaje(globals.ClientConfig.Ip_mem, globals.ClientConfig.Port_mem, "Hola Memoria, soy Kernel")
 
-	log.Println("Archivo de configuracion leido:", config)
+	puerto_kernel := strconv.Itoa(globals.ClientConfig.Port_ker)
+	log.Println("Kernel escuchando en el puerto", globals.ClientConfig.Port_ker)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/recibir_mensaje", utils.RecibirMessage)
+
+	err := http.ListenAndServe(":" + puerto_kernel, mux)
 	
-	puerto := config["PUERTO_ESCUCHA"]
-	direccion := fmt.Sprintf(":%s", puerto)
-
-	listener, err := net.Listen("tcp", direccion)
 	if err != nil {
-		log.Fatalf("Error al escuchar en el puerto: %v \n %s", puerto, err)
+		log.Fatalf("Error al iniciar el servidor: %v", err)
 	}
-	defer listener.Close()
-
-	log.Printf("Kernel escuchando en %s...", direccion)
-	
-	for {
-		conn, err := listener.Accept()
-		if err != nil {
-			log.Printf("Error al aceptar la conexion: %v", err)
-			continue
-		}
-		go manejarConexion(conn)
-	}
-
 }	
