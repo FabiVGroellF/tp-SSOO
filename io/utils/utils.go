@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
+	//"io"
 	"log"
 	"net/http"
 	"os"
@@ -29,22 +29,25 @@ func InitConfiguracion(filepath string) *globals.Config {
 	return Configuracion
 }
 
-func EnviarMensaje(ip string, puerto string, mensajeTXT string) {
-	// Crear el mensaje a enviar
-	mensaje := archivo1.Mensaje{Mensaje: mensajeTXT}
-	body, err := json.Marshal(mensaje)
+func EnviarContactoInicial(ip string, puerto string, nombreIO string) {
+	// Crear el handshake inicial a enviar
+	handshake := archivo1.ContactoIOaK{
+		Nombre: nombreIO, 
+		Ip: globals.ClientConfig.Ip_io, 
+		Puerto: globals.ClientConfig.Port_io}
+	body, err := json.Marshal(handshake)
 	if err != nil {
-		log.Fatalf("Error al codificar el mensaje: %v", err)
+		log.Fatalf("Error al codificar el handshake inicial: %v", err)
 	}
 	
-	// Enviar el mensaje a la dirección IP y puerto especificados
-	url := fmt.Sprintf("http://%s:%s/kernel/recibir_mensaje", ip, puerto)
+	// Enviar el handshake inicial a la dirección IP y puerto especificados
+	url := fmt.Sprintf("http://%s:%s/kernel/registrarIO", ip, puerto)
 	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
 	if err != nil {
-		log.Fatalf("Error al enviar el mensaje: %v", err)
+		log.Fatalf("Error al enviar el handshake inicial: %v", err)
 	}
 	defer response.Body.Close()
-
+/*
 	// Leer la respuesta del servidor
 	responseBody, err := io.ReadAll(response.Body)
 	if err != nil {
@@ -53,4 +56,5 @@ func EnviarMensaje(ip string, puerto string, mensajeTXT string) {
 
 	// Log de la respuesta
 	log.Printf("Mensaje enviado a %s:%s, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
+*/
 }
