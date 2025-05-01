@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/sisoputnfrba/tp-golang/memoria/globals"
-	"github.com/sisoputnfrba/tp-golang/memoria/utils"
 	"github.com/sisoputnfrba/tp-golang/utils/utils_globales"
 )
 
@@ -16,7 +15,7 @@ func main() {
 	log.Println("Memoria escuchando en el puerto:", globals.ClientConfig.Port_memory)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/recibir_mensaje", utils.RecibirMessage)
+	mux.HandleFunc("/recibir_mensaje", utils_globales.RecibirMessage)
 
 	puerto_memoria := ":" + strconv.Itoa(globals.ClientConfig.Port_memory)
 	err := http.ListenAndServe(puerto_memoria, mux)

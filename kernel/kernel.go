@@ -6,20 +6,19 @@ import (
 	"strconv"
 
 	"github.com/sisoputnfrba/tp-golang/kernel/globals"
-	"github.com/sisoputnfrba/tp-golang/kernel/utils"
 	"github.com/sisoputnfrba/tp-golang/utils/utils_globales"
 )
 
 func main() {
 	globals.KernelConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
 
-	utils.EnviarMensaje(globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, "Hola Memoria, soy Kernel")
+	utils_globales.EnviarMensaje(globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, "Hola Memoria, soy Kernel")
 
 	puerto_kernel := strconv.Itoa(globals.KernelConfig.Port_ker)
 	log.Println("Kernel escuchando en el puerto", globals.KernelConfig.Port_ker)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/recibir_mensaje", utils.RecibirMessage)
+	mux.HandleFunc("/recibir_mensaje", utils_globales.RecibirMessage)
 
 	err := http.ListenAndServe(":" + puerto_kernel, mux)
 	

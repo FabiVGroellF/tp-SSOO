@@ -1,9 +1,15 @@
 package utils_globales
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"io"
 	"log"
+	"net/http"
 	"os"
+
+	"github.com/sisoputnfrba/tp-golang/utils/globals_structs"
 )
 
 
@@ -21,4 +27,50 @@ func InitConfiguracion[Config any](filepath string) *Config {
 	decoder.Decode(&Configuracion)
 
 	return Configuracion
+}
+
+
+func EnviarMensaje(ip string, puerto int, mensajeTXT string) {
+	// Crear el mensaje a enviar
+	mensaje := globals_structs.Mensaje{Mensaje: mensajeTXT}
+	body, err := json.Marshal(mensaje)
+	if err != nil {
+		log.Fatalf("Error al codificar el mensaje: %v", err)
+	}
+	
+	// Enviar el mensaje a la dirección IP y puerto especificados
+	url := fmt.Sprintf("http://%s:%v/recibir_mensaje", ip, puerto)
+	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
+	if err != nil {
+		log.Fatalf("Error al enviar el mensaje: %v", err)
+	}
+	defer response.Body.Close()
+
+	// Leer la respuesta del servidor
+	responseBody, err := io.ReadAll(response.Body)
+	if err != nil {
+		log.Fatalf("Error al leer la respuesta: %v", err)
+	}
+
+	// Log de la respuesta
+	log.Printf("Mensaje enviado a %s:%v, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
+}
+
+
+func RecibirMessage(w http.ResponseWriter, request *http.Request) {
+	decoder := json.NewDecoder(request.Body)
+	log.Println("Recibiendo mensaje")
+	var mensaje globals_structs.Mensaje
+	err := decoder.Decode(&mensaje)
+	if err != nil {
+		log.Printf("Error al decodificar el mensaje: %v", err.Error())
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte("Error al decodificar el mensaje"))
+		return
+	}
+
+	log.Printf("Mensaje recibido: %s", mensaje)
+
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("Mensaje recibido"))
 }
