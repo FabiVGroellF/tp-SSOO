@@ -2,12 +2,12 @@ package globals
 
 
 type Config struct {
-	Ip_cpu   string `json:"ip_cpu"`
 	Port_cpu int `json:"port_cpu"`
-	Ip_ker   string `json:"ip_kernel"`
-	Port_ker int `json:"port_kernel"`
+	Ip_cpu   string `json:"ip_cpu"`
 	Ip_mem   string `json:"ip_memory"`
 	Port_mem int `json:"port_memory"`
+	Ip_ker   string `json:"ip_kernel"`
+	Port_ker int `json:"port_kernel"`
 	Tlb_entries int    `json:"tlb_entries"`
 	Tlb_replace string `json:"tlb_replacement"`
 	Cache_entries int    `json:"cache_entries"`
