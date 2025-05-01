@@ -13,3 +13,12 @@ type Config struct {
 }
 
 var KernelConfig *Config
+
+type PCB struct {
+	PID int `json:"pid"`
+	PC int `json:"pc"`
+	ME map[string]int `json:"me"`
+	MT map[string]int `json:"mt"` 
+}
+
+

@@ -8,8 +8,12 @@ type Mensaje struct {
 	Mensaje string `json:"mensaje"`
 }
 
-type ContactoIOaK struct { //información que manda IO a Kernel en el contacto inicial
+type DatosIO struct { //información que manda IO a Kernel en el contacto inicial
 	Nombre string `json:"nombre"` //primer caracter en mayúscula para hacerlos públicos, así distintos package puden usarlos
 	Ip     string `json:"ip_io"`
-	Puerto string `json:"port_io"`
+	Puerto int `json:"port_io"`
+}
+
+type PCB struct {
+	
 }

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/sisoputnfrba/tp-golang/kernel/utils"
 	"github.com/sisoputnfrba/tp-golang/kernel/globals"
 	"github.com/sisoputnfrba/tp-golang/utils/utils_globales"
 )
@@ -21,6 +22,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/recibir_mensaje", utils_globales.RecibirMessage)
+	mux.HandleFunc("/registrarIO", utils.IniciarIO)
 
 	err := http.ListenAndServe(":" + puerto_kernel, mux)
 	

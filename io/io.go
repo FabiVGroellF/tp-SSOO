@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/sisoputnfrba/tp-golang/io/globals"
+	"github.com/sisoputnfrba/tp-golang/io/utils"
 	"github.com/sisoputnfrba/tp-golang/utils/utils_globales"
 )
 
@@ -19,5 +20,5 @@ func main() {
 	log.Println("IO", os.Args[1], "configurado en puerto:", globals.IoConfig.Port_io)
 
 	utils_globales.EnviarMensaje(globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker, os.Args[1])
-
+	utils.IniciarIO(globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker, os.Args[1])
 }

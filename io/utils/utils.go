@@ -1,29 +1,31 @@
 package utils
 
-// import (
-// 	"bytes"
-// 	"encoding/json"
-// 	"fmt"
-// 	"io"
-// 	"log"
-// 	"net/http"
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"time"
 
-// 	globals "github.com/sisoputnfrba/tp-golang/utils/globals_structs"
-// )
+	"github.com/sisoputnfrba/tp-golang/io/globals"
+	"github.com/sisoputnfrba/tp-golang/utils/globals_structs"
+)
 
-/*func EnviarContactoInicial(ip string, puerto string, nombreIO string) {
+func IniciarIO(ip string, puerto int, nombreIO string) {
 	// Crear el handshake inicial a enviar
-	handshake := archivo1.ContactoIOaK{
+	handshake := globals_structs.DatosIO{
 		Nombre: nombreIO,
-		Ip: globals.ClientConfig.Ip_io,
-		Puerto: globals.ClientConfig.Port_io}
+		Ip: globals.IoConfig.Ip_io,
+		Puerto: globals.IoConfig.Port_io}
 	body, err := json.Marshal(handshake)
 	if err != nil {
 		log.Fatalf("Error al codificar el handshake inicial: %v", err)
 	}
 
 	// Enviar el handshake inicial a la dirección IP y puerto especificados
-	url := fmt.Sprintf("http://%s:%s/kernel/registrarIO", ip, puerto)
+	url := fmt.Sprintf("http://%s:%d/registrarIO", ip, puerto)
 	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
 	if err != nil {
 		log.Fatalf("Error al enviar el handshake inicial: %v", err)
@@ -36,6 +38,11 @@ package utils
 		log.Fatalf("Error al leer la respuesta: %v", err)
 	}
 
+	log.Printf("## PID: %s - Inicio de IO - Tiempo: <TIEMPO_IO>", responseBody)
+
+	time.Sleep(10 * time.Second) // Simulación de un retardo de 10 segundos 
+
 	// Log de la respuesta
-	log.Printf("Mensaje enviado a %s:%s, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
-}*/
+	log.Printf("Mensaje enviado a %s:%d, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
+}
+
