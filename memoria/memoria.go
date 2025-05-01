@@ -10,8 +10,10 @@ import (
 )
 
 func main() {
+	utils_globales.ConfigurarLogger("../utils/loggers/memoria.log")
 
 	globals.ClientConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
+
 	log.Println("Memoria escuchando en el puerto:", globals.ClientConfig.Port_memory)
 
 	mux := http.NewServeMux()

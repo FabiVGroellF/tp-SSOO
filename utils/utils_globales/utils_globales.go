@@ -74,3 +74,12 @@ func RecibirMessage(w http.ResponseWriter, request *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Mensaje recibido"))
 }
+
+func ConfigurarLogger(filepath string) {
+    logFile, err := os.OpenFile(filepath, os.O_CREATE|os.O_APPEND|os.O_RDWR, 0666)
+    if err != nil {
+        panic(err)
+    }
+    mw := io.MultiWriter(os.Stdout, logFile)
+    log.SetOutput(mw)
+}

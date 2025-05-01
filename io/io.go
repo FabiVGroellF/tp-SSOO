@@ -1,8 +1,8 @@
 package main
 
 import (
-	"os"
 	"log"
+	"os"
 
 	"github.com/sisoputnfrba/tp-golang/io/globals"
 	"github.com/sisoputnfrba/tp-golang/utils/utils_globales"
@@ -14,6 +14,7 @@ func main() {
 		os.Exit(1) //
 	}
 
+	utils_globales.ConfigurarLogger("../utils/loggers/io.log")
 	globals.IoConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
 	log.Println("IO", os.Args[1], "configurado en puerto:", globals.IoConfig.Port_io)
 
