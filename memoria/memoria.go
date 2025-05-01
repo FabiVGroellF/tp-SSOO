@@ -7,11 +7,12 @@ import (
 
 	"github.com/sisoputnfrba/tp-golang/memoria/globals"
 	"github.com/sisoputnfrba/tp-golang/memoria/utils"
+	"github.com/sisoputnfrba/tp-golang/utils/utils_globales"
 )
 
 func main() {
 
-	globals.ClientConfig = utils.InitConfiguracion("./utils/config.json")
+	globals.ClientConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
 	log.Println("Memoria escuchando en el puerto:", globals.ClientConfig.Port_memory)
 
 	mux := http.NewServeMux()

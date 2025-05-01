@@ -7,27 +7,10 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"os"
 
-	io_globals "github.com/sisoputnfrba/tp-golang/io/globals"
-	globals "github.com/sisoputnfrba/tp-golang/utils/globals"
+	globals "github.com/sisoputnfrba/tp-golang/utils/globals_structs"
 )
 
-func InitConfiguracion(filepath string) *io_globals.Config {
-	// Inicializa la configuración del sistema
-	var Configuracion *io_globals.Config
-
-	configFile, err := os.Open(filepath)
-	if err != nil {
-		log.Fatalf("Error al abrir el archivo de configuración: %v", err)
-	}
-
-	defer configFile.Close()
-	decoder := json.NewDecoder(configFile)
-	decoder.Decode(&Configuracion)
-
-	return Configuracion
-}
 
 func EnviarMensaje(ip string, puerto int, mensajeTXT string) {
 	// Crear el mensaje a enviar

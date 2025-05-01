@@ -10,4 +10,4 @@ type Config struct {
 	Port_mem int `json:"port_memory"`
 }
 
-var ClientConfig *Config
+var KernelConfig *Config

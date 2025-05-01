@@ -1,4 +1,4 @@
-package archivo1
+package globals_structs
 
 type Paquete struct {
 	Datos map[string]interface{} `json:"-"`
