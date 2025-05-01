@@ -9,19 +9,19 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/sisoputnfrba/tp-golang/io/globals"
-	"github.com/sisoputnfrba/tp-golang/utils/archivo1"
+	io_globals "github.com/sisoputnfrba/tp-golang/io/globals"
+	globals "github.com/sisoputnfrba/tp-golang/utils/globals"
 )
 
-func InitConfiguracion(filepath string) *globals.Config {
+func InitConfiguracion(filepath string) *io_globals.Config {
 	// Inicializa la configuración del sistema
-	var Configuracion *globals.Config
-	
+	var Configuracion *io_globals.Config
+
 	configFile, err := os.Open(filepath)
 	if err != nil {
 		log.Fatalf("Error al abrir el archivo de configuración: %v", err)
 	}
-	
+
 	defer configFile.Close()
 	decoder := json.NewDecoder(configFile)
 	decoder.Decode(&Configuracion)
@@ -31,12 +31,12 @@ func InitConfiguracion(filepath string) *globals.Config {
 
 func EnviarMensaje(ip string, puerto int, mensajeTXT string) {
 	// Crear el mensaje a enviar
-	mensaje := archivo1.Mensaje{Mensaje: mensajeTXT}
+	mensaje := globals.Mensaje{Mensaje: mensajeTXT}
 	body, err := json.Marshal(mensaje)
 	if err != nil {
 		log.Fatalf("Error al codificar el mensaje: %v", err)
 	}
-	
+
 	// Enviar el mensaje a la dirección IP y puerto especificados
 	url := fmt.Sprintf("http://%s:%v/recibir_mensaje", ip, puerto)
 	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
@@ -58,14 +58,14 @@ func EnviarMensaje(ip string, puerto int, mensajeTXT string) {
 /*func EnviarContactoInicial(ip string, puerto string, nombreIO string) {
 	// Crear el handshake inicial a enviar
 	handshake := archivo1.ContactoIOaK{
-		Nombre: nombreIO, 
-		Ip: globals.ClientConfig.Ip_io, 
+		Nombre: nombreIO,
+		Ip: globals.ClientConfig.Ip_io,
 		Puerto: globals.ClientConfig.Port_io}
 	body, err := json.Marshal(handshake)
 	if err != nil {
 		log.Fatalf("Error al codificar el handshake inicial: %v", err)
 	}
-	
+
 	// Enviar el handshake inicial a la dirección IP y puerto especificados
 	url := fmt.Sprintf("http://%s:%s/kernel/registrarIO", ip, puerto)
 	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
