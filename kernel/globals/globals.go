@@ -1,13 +1,15 @@
 package globals
 
-
 type Config struct {
-	Ip_cpu   string `json:"ip_cpu"`
-	Port_cpu int `json:"port_cpu"`
-	Ip_ker   string `json:"ip_kernel"`
-	Port_ker int `json:"port_kernel"`
-	Ip_mem   string `json:"ip_memory"`
-	Port_mem int `json:"port_memory"`
+	Ip_mem                  string  `json:"ip_memory"`
+	Port_mem                int     `json:"port_memory"`
+	Scheduler_algorithm     string  `json:"scheduler_algorithm"`
+	Ready_ingress_algorithm string  `json:"ready_ingress_algorithm"`
+	Alpha                   float32 `json:"alpha"`
+	Suspension_time         int     `json:"suspension_time"`
+	Log_level               string  `json:"log_level"`
+	Port_ker                int     `json:"port_kernel"`
+	Ip_ker                  string  `json:"ip_kernel"`
 }
 
 var ClientConfig *Config
