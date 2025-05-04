@@ -1,6 +1,5 @@
 package globals
 
-
 type Config struct {
 	Port_cpu int `json:"port_cpu"`
 	Ip_cpu   string `json:"ip_cpu"`

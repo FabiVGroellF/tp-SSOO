@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/utils/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 )
 
 

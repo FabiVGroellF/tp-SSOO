@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/utils/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 )
 
 func IniciarIO(w http.ResponseWriter, request *http.Request){
