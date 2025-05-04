@@ -1,6 +1,6 @@
 package syscalls
 
-import "github.com/sisoputnfrba/tp-golang/kernel/globals"
+import "github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 
 func INIT_PROC() globals.PCB{
 	// Inicializa el proceso

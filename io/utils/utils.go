@@ -9,8 +9,8 @@ import (
 	"net/http"
 	// "time"
 
-	"github.com/sisoputnfrba/tp-golang/io/globals"
-	"github.com/sisoputnfrba/tp-golang/utils/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/utils/globals_structs"
 )
 
 // Función para inciar el dispositivo de IO enviando sus datos al kernel y quedando en espera a las peticiones del kernel

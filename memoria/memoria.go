@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/sisoputnfrba/tp-golang/memoria/globals"
-	"github.com/sisoputnfrba/tp-golang/utils/utils_globales"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/utils/utils_globales"
 )
 
 func main() {

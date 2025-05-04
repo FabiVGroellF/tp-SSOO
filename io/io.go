@@ -4,9 +4,9 @@ import (
 	"log"
 	"os"
 
-	"github.com/sisoputnfrba/tp-golang/io/globals"
-	"github.com/sisoputnfrba/tp-golang/io/utils"
-	"github.com/sisoputnfrba/tp-golang/utils/utils_globales"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/utils"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/utils/utils_globales"
 )
 
 func main() {
