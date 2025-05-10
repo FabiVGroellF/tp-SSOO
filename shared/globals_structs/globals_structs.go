@@ -13,7 +13,3 @@ type DatosIO struct { //información que manda IO a Kernel en el contacto inicia
 	Ip     string `json:"ip_io"`
 	Puerto int `json:"port_io"`
 }
-
-type PCB struct {
-	
-}
