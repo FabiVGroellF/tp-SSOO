@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/sisoputnfrba/tp-golang/kernel/utils"
-	"github.com/sisoputnfrba/tp-golang/kernel/globals"
-	"github.com/sisoputnfrba/tp-golang/utils/utils_globales"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
 func main() {

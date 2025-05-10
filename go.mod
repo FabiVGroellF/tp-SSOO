@@ -1,3 +1,3 @@
-module github.com/sisoputnfrba/tp-golang
+module github.com/sisoputnfrba/tp-2025-1c-RAMFM
 
 go 1.24
