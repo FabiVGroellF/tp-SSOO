@@ -17,7 +17,7 @@ func main() {
 	log.Println("Memoria escuchando en el puerto:", globals.ClientConfig.Port_memory)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/recibir_mensaje", utils_globales.RecibirMessage)
+	mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
 
 	puerto_memoria := ":" + strconv.Itoa(globals.ClientConfig.Port_memory)
 	err := http.ListenAndServe(puerto_memoria, mux)

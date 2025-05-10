@@ -2,13 +2,19 @@ package main
 
 import (
 	"log"
+	"os"
 
 	"github.com/sisoputnfrba/tp-golang/cpu/globals"
 	"github.com/sisoputnfrba/tp-golang/utils/utils_globales"
 )
 
 func main() {
-	utils_globales.ConfigurarLogger("../utils/loggers/cpu.log")
+	if len(os.Args) < 2 {
+		log.Println("Uso: ./cpu [identificador]")
+		os.Exit(1) //
+	}
+	id := os.Args[1]
+	utils_globales.ConfigurarLogger("../utils/loggers/cpu_" + id + ".log")
 
 	globals.CpuConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
 	log.Println("CPU configurada con puerto:", globals.CpuConfig.Port_cpu)

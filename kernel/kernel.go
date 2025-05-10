@@ -21,8 +21,8 @@ func main() {
 	log.Println("Kernel escuchando en el puerto", globals.KernelConfig.Port_ker)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/recibir_mensaje", utils_globales.RecibirMessage)
-	mux.HandleFunc("/registrarIO", utils.IniciarIO)
+	mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
+	mux.HandleFunc("POST /registrarIO", utils.IniciarIO)
 
 	err := http.ListenAndServe(":" + puerto_kernel, mux)
 	
