@@ -1,5 +1,6 @@
 package globals
 
+// Estructura para datos de configuración del kernel
 type Config struct {
 	Ip_mem                  string  `json:"ip_memory"`
 	Port_mem                int     `json:"port_memory"`
@@ -14,11 +15,38 @@ type Config struct {
 
 var KernelConfig *Config
 
+// Estructura para datos del PCB
 type PCB struct {
-	PID int `json:"pid"`
-	PC int `json:"pc"`
-	ME map[string]int `json:"me"`
-	MT map[string]int `json:"mt"` 
+	PID int            `json:"pid"`
+	PC  int            `json:"pc"`
+	Estado string      `json:"estado"`
+	ME  map[string]int `json:"me"`
+	MT  map[string]int `json:"mt"`
 }
 
+var PID int = 0 // PID inicial
 
+// Lista de estados de un proceso
+var ListaDeEstados = [7]string{"NEW", "READY", "EXEC", "BLOCKED", "SUSP. READY", "SUSP. BLOCKED", "EXIT"}
+
+// Colas de cada estado, contienen solo PID de los procesos
+var ColaNew []int
+var ColaReady []int
+var ColaExec []int
+var ColaBlocked []int
+var ColaSuspReady []int
+var ColaSuspBlocked []int
+
+// Lista de procesos activos, contiene solo PID de los procesos
+var ProcesosActivos []int
+
+// Administracion de IO
+var IOsActivas []int
+var ProcesosUsandoIO []int             // Debe haber un slice por cada IO, contiene solo PID de los procesos
+var ProcesosEsperandoIO []int          // Debe haber un slice por cada IO, contiene solo PID de los procesos
+
+// Administracion de CPU
+var CPUsActivas []int                  // TODO: Ver como se identifican las CPUs
+
+// Administracion de Memoria
+var MemoriaLibre bool = true		   // TODO: Debe consultar a memoria

@@ -5,8 +5,9 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
+	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 )
 
 func IniciarIO(w http.ResponseWriter, request *http.Request){
@@ -19,16 +20,20 @@ func IniciarIO(w http.ResponseWriter, request *http.Request){
 		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
 		return
 	}
-	
 
 	log.Printf("Datos IO recibidos: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
-	process := syscalls.INIT_PROC()
-	jsonProcessID, err := json.Marshal(process.PID)
-	if err != nil {
-		http.Error(w, "Error al codificar el PID en JSON", http.StatusInternalServerError)
-		return
-	}
-	// Enviar una respuesta al cliente
 	w.WriteHeader(http.StatusOK)
-	w.Write([]byte(jsonProcessID))
+}
+
+func CrearPCB()int{
+	// Crear un nuevo PCB
+	globals.PID++
+	pcb := globals.PCB{
+		PID: globals.PID,
+		PC: 0,
+		Estado: "NEW",
+		ME: map[string]int{"NEW": 1, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},  // TODO: Ver como incrementar las claves
+		MT: map[string]int{"NEW": 0, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},
+	}
+	return pcb.PID
 }

@@ -1,16 +1,22 @@
 package syscalls
 
-import "github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+import (
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
+)
 
-func INIT_PROC() globals.PCB{
-	// Inicializa el proceso
-	pcb := globals.PCB{
-		PID: 1,
-		PC: 0,
-		ME: map[string]int{"NEW": 1, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},
-		MT: map[string]int{"NEW": 0, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},
+// Syscalls de Procesos
+func INIT_PROC(filepath string, tamanio int) int {
+	// Preguntar a memoria si hay espacio para un nuevo proceso
+	if globals.MemoriaLibre {
+		return utils.CrearPCB()
 	}
-	return pcb
+	return -1
+}
+
+func EXIT() {
+	// Identificar el proceso que hizo la syscall
+	// Avisar a memoria que se finalizo el proceso
 }
 
 // Syscalls de Entrada Salida
@@ -36,6 +42,4 @@ func INIT_PROC() globals.PCB{
 
 
 func IO(name string, time int) {
-
-	
 }
