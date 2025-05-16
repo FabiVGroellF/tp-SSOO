@@ -6,16 +6,16 @@ import (
 	"net/http"
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 )
 
-func IniciarIO(w http.ResponseWriter, request *http.Request){
+func IniciarIO(w http.ResponseWriter, request *http.Request) {
 	// Leer el cuerpo de la solicitud
 	decoder := json.NewDecoder(request.Body)
 	var datosIO globals_structs.DatosIO
 	err := decoder.Decode(&datosIO)
-	
+
 	if err != nil {
 		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
 		return
@@ -25,15 +25,18 @@ func IniciarIO(w http.ResponseWriter, request *http.Request){
 	w.WriteHeader(http.StatusOK)
 }
 
-func CrearPCB()int{
+func CrearPCB() int {
 	// Crear un nuevo PCB
 	globals.PID++
 	pcb := globals.PCB{
-		PID: globals.PID,
-		PC: 0,
+		PID:    globals.PID,
+		PC:     0,
 		Estado: "NEW",
-		ME: map[string]int{"NEW": 1, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},  // TODO: Ver como incrementar las claves
-		MT: map[string]int{"NEW": 0, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},
+		ME:     map[string]int{"NEW": 1, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0}, // TODO: Ver como incrementar las claves
+		MT:     map[string]int{"NEW": 0, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},
 	}
+	globals.Procesos[pcb.PID] = pcb
+	globals.ColaNew = append(globals.ColaNew, pcb.PID)
+	// Notifico de forma indirecta que llego un nuevo proceso, metiendolo en la cola de NEW
 	return pcb.PID
 }
