@@ -1,17 +1,13 @@
 package syscalls
 
 import (
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
 )
 
 // Syscalls de Procesos
-func INIT_PROC(filepath string, tamanio int) int {
-	// Preguntar a memoria si hay espacio para un nuevo proceso
-	if globals.MemoriaLibre {
-		return utils.CrearPCB()
-	}
-	return -1
+func INIT_PROC(filepath string, tamanio int) {
+	utils.CrearProceso(filepath, tamanio)
 }
 
 func EXIT() {
