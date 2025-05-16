@@ -17,12 +17,7 @@ type Config struct {
 
 var CpuConfig *Config
 
-type Instrucciones struct {
-	Operación string `json:"operacion"`
-	Argumentos []string `json:"argumentos"`
-}
-
-type Operaciones struct {
+type Operacion struct {
 	NOOP string
 	WRITE string
 	READ string
@@ -32,3 +27,9 @@ type Operaciones struct {
 	DUMP_MEMORY string
 	EXIT string
 }
+
+type Instrucciones struct {
+	Operacion Operacion `json:"operacion"`
+	Argumentos []string `json:"argumentos"`
+}
+
