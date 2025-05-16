@@ -16,3 +16,19 @@ type Config struct {
 }
 
 var CpuConfig *Config
+
+type Instrucciones struct {
+	Operación string `json:"operacion"`
+	Argumentos []string `json:"argumentos"`
+}
+
+type Operaciones struct {
+	NOOP string
+	WRITE string
+	READ string
+	GOTO string
+	IO string
+	INIT_PROC string
+	DUMP_MEMORY string
+	EXIT string
+}

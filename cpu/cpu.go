@@ -2,25 +2,53 @@ package main
 
 import (
 	"log"
+	"net/http"
 	"os"
+	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/utils"
 )
 
 func main() {
-	if len(os.Args) < 2 {
+
+	id := init_configuracion(os.Args)
+	
+	puerto_cpu := strconv.Itoa(globals.CpuConfig.Port_cpu)
+	log.Println("CPU configurada con puerto:", globals.CpuConfig.Port_cpu)
+
+	// Simula enviar una instrucción o mensaje
+	utils_globales.EnviarMensaje(globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, "Hola Memoria, soy CPU")
+	utils_globales.EnviarMensaje(globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker, "Hola Kernel, soy CPU")
+
+	utils.RegistrarCPU(globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker, id)
+
+	mux := http.NewServeMux()
+	//mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
+
+	err := http.ListenAndServe(":" + puerto_cpu, mux)
+	if err != nil {
+		log.Fatalf("Error al iniciar el servidor: %v", err)
+	}
+	
+}
+
+// Funcion auxiliar para inicializar la configuracion de la CPU
+func init_configuracion(args []string) int {
+	if len(args) < 2{
 		log.Println("Uso: ./cpu [identificador]")
 		os.Exit(1) //
 	}
-	id := os.Args[1]
-	utils_globales.ConfigurarLogger("../utils/loggers/cpu_" + id + ".log")
+	id, err := strconv.Atoi(args[1])
+    if err != nil {
+        log.Println("El identificador debe ser un número entero.")
+        os.Exit(1)
+    }
+	
+	utils_globales.ConfigurarLogger("../utils/loggers/cpu_" + strconv.Itoa(id) + ".log")
 
 	globals.CpuConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
-	log.Println("CPU configurada con puerto:", globals.CpuConfig.Port_cpu)
 
-	utils_globales.EnviarMensaje(globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, "Hola Memoria, soy CPU")
-
-	// Simula enviar una instrucción o mensaje
-	utils_globales.EnviarMensaje(globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker, "Hola Kernel, soy CPU")
+	return id
 }

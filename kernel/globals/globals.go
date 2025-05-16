@@ -1,5 +1,7 @@
 package globals
 
+import "github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+
 // Estructura para datos de configuración del kernel
 type Config struct {
 	Ip_mem                  string  `json:"ip_memory"`
@@ -46,7 +48,7 @@ var ProcesosUsandoIO []int             // Debe haber un slice por cada IO, conti
 var ProcesosEsperandoIO []int          // Debe haber un slice por cada IO, contiene solo PID de los procesos
 
 // Administracion de CPU
-var CPUsActivas []int                  // TODO: Ver como se identifican las CPUs
+var CPUsActivas []globals_structs.DatosCPU
 
 // Administracion de Memoria
 var MemoriaLibre bool = true		   // TODO: Debe consultar a memoria
