@@ -19,3 +19,8 @@ type DatosCPU struct { //información que manda CPU a Kernel en el contacto inic
 	Ip string `json:"ip_cpu"`
 	Puerto int `json:"port_cpu"`
 }
+
+type CicloInstruccionRequest struct {
+    PID int `json:"pid"`
+    PC  int `json:"pc"`
+}

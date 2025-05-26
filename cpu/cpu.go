@@ -25,6 +25,8 @@ func main() {
 	utils.RegistrarCPU(globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker, id)
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("/recibir_mensaje", utils_globales.RecibirMessage)
+	mux.HandleFunc("POST /ciclo_instruccion", utils.CicloInstruccion)
 	//mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
 
 	err := http.ListenAndServe(":" + puerto_cpu, mux)

@@ -57,3 +57,81 @@ func validarRespuesta(response *http.Response) {
 
     log.Printf("Respuesta del kernel: %s, status: %s", responseBody, response.Status)
 }
+
+func CicloInstruccion(w http.ResponseWriter, request *http.Request) {
+
+	decoder := json.NewDecoder(request.Body)
+	var req globals_structs.CicloInstruccionRequest
+	err := decoder.Decode(&req)
+	if err != nil {
+		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+		return
+	}
+
+	// FETCH
+	instr, err :=fetch(req.PC, req.PID)
+	if err != nil {
+		http.Error(w, "Error en fetch: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// DECODE
+	handler, err := decode(instr)
+	if err != nil {
+		http.Error(w, "Error en decode: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// EXECUTE
+	nuevoPC, err := execute(handler, instr, req.PID, req.PC)
+	if err != nil {
+		http.Error(w, "Error en execute: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// RESPUESTA
+	resp := map[string]interface{}{
+		"pid":      req.PID,
+		"nuevo_pc": nuevoPC,
+		"estado":   "OK",
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
+
+
+}
+
+func fetch(pc int, pid int) (globals.Instrucciones, error) {
+
+	// TODO: LOG Fetch Instrucción: “## PID: <PID> - FETCH - Program Counter: <PROGRAM_COUNTER>”.
+	url := fmt.Sprintf("http://%s:%d/instruccion?pid=%d&pc=%d", globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, pid, pc)
+	resp, err := http.Get(url)
+	if err != nil {
+		return globals.Instrucciones{}, err
+	}
+	defer resp.Body.Close()
+
+	var instr globals.Instrucciones
+	if err := json.NewDecoder(resp.Body).Decode(&instr); err != nil {
+		return globals.Instrucciones{}, err
+	}
+
+	return instr, nil
+}
+
+func decode(instr globals.Instrucciones) (globals.OperacionHandler, error) {
+	handler, ok := globals.Operaciones[instr.Operacion]
+	if !ok {
+		return nil, fmt.Errorf("instrucción '%s' no soportada", instr.Operacion)
+	}
+	return handler, nil
+}
+
+func execute(handler globals.OperacionHandler, instr globals.Instrucciones, pid int, pc int) (int, error) {
+	nuevoPC, err := handler.Ejecutar(pid, pc, instr.Operacion ,instr.Argumentos)
+	if err != nil {
+		return 0, fmt.Errorf("error al ejecutar la instrucción: %v", err)
+	}
+	return nuevoPC, nil
+}
