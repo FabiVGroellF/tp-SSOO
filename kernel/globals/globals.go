@@ -1,7 +1,9 @@
 package globals
 
-import "github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
-
+import (
+	"sync"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+)
 // Estructura para datos de configuración del kernel
 type Config struct {
 	Ip_mem                  string  `json:"ip_memory"`
@@ -39,8 +41,17 @@ var ColaBlocked []int
 var ColaSuspReady []int
 var ColaSuspBlocked []int
 
+// Locks para sincronizacion
+var MutexNew sync.Mutex
+var MutexReady sync.Mutex
+var MutexExec sync.Mutex
+var MutexBlocked sync.Mutex
+
 // Lista de procesos activos, contiene solo PID de los procesos
 var ProcesosActivos []int
+
+// Mapa de todos los procesos en el sistema
+var Procesos = make(map[int]PCB)
 
 // Administracion de IO
 var IOsActivas []int
