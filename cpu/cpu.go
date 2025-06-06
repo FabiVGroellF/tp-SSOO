@@ -22,7 +22,7 @@ func main() {
 	utils_globales.EnviarMensaje(globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, "Hola Memoria, soy CPU")
 	utils_globales.EnviarMensaje(globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker, "Hola Kernel, soy CPU")
 
-	utils.RegistrarCPU(globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker, id)
+	go utils.RegistrarCPU(globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker, id)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/recibir_mensaje", utils_globales.RecibirMessage)
