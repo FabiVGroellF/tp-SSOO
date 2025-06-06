@@ -13,3 +13,14 @@ type DatosIO struct { //información que manda IO a Kernel en el contacto inicia
 	Ip     string `json:"ip_io"`
 	Puerto int `json:"port_io"`
 }
+
+type DatosCPU struct { //información que manda CPU a Kernel en el contacto inicial
+	Id int `json:"id"`
+	Ip string `json:"ip_cpu"`
+	Puerto int `json:"port_cpu"`
+}
+
+type CicloInstruccionRequest struct {
+    PID int `json:"pid"`
+    PC  int `json:"pc"`
+}
