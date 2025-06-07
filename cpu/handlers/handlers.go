@@ -46,26 +46,26 @@ type IOHandler struct{}
 func (io IOHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 	fmt.Printf("Ejecutando %s 4", nombre)
-	return pc, nil
+	return pc + 1 , nil
 }
 
 type InitProcHandler struct{}
 func (ip InitProcHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 	fmt.Printf("Ejecutando %s 5", nombre)
-	return pc, nil
+	return pc + 1, nil
 }
 
 type DumpMemoryHandler struct{}
 func (dm DumpMemoryHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 	fmt.Printf("Ejecutando %s 6", nombre)
-	return pc, nil
+	return pc + 1, nil
 }
 
 type ExitHandler struct{}
 func (e ExitHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 	fmt.Printf("Ejecutando %s 7", nombre)
-	return pc, nil
+	return pc + 1, nil
 }
