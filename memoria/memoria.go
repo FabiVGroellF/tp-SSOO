@@ -14,10 +14,10 @@ func main() {
 
 	globals.MemoriaConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
 
-	var Memoria = make([]byte, globals.MemoriaConfig.Memory_size)
-	var Frames =  make([]byte, globals.MemoriaConfig.Memory_size/globals.MemoriaConfig.Page_size)
-	for i := 0; i < len(Frames); i++ {
-		Frames[i] = 0 // Inicializa los frames a 0
+	globals.Memoria = make([]byte, globals.MemoriaConfig.Memory_size)
+	globals.Frames =  make([]byte, globals.MemoriaConfig.Memory_size/globals.MemoriaConfig.Page_size)
+	for i := 0; i < len(globals.Frames); i++ {
+		globals.Frames[i] = 0 // Inicializa los frames a 0
 	}
 
 	log.Println("Memoria escuchando en el puerto:", globals.MemoriaConfig.Port_memory)

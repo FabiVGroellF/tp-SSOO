@@ -29,6 +29,9 @@ type Metrics struct {
 
 var MemoriaConfig *Config
 
+var Memoria []byte
+var Frames []byte
+
 var MemoriaLibre bool = true 
 
 

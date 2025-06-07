@@ -3,7 +3,6 @@ package utils
 import (
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
 	"net/http"
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria"
 )
 
 
@@ -22,7 +21,7 @@ func CrearTablaDePaginas(tamaño_proceso int) int {
 func NotificarEspacio(w http.ResponseWriter, request *http.Request) {
 	// Verifica si hay espacio suficiente en memoria para un nuevo proceso
 
-	if globals.MemoriaLibre {
+	if VerificarEspacio() {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("Hay espacio suficiente en memoria."))
 	} else {
@@ -31,9 +30,9 @@ func NotificarEspacio(w http.ResponseWriter, request *http.Request) {
 	}
 }
 
-func VerificarEspacio(lista []byte) bool {
-	for i := 0; i < len(lista); i++ {
-		if lista[i] == 0 {
+func VerificarEspacio() bool {
+	for i := 0; i < len(globals.Frames); i++ {
+		if globals.Frames[i] == 0 {
 			return true
 		}
 	}
