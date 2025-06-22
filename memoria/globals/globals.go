@@ -1,5 +1,7 @@
 package globals
 
+import "github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+
 type Config struct {
 	Port_memory int `json:"port_memory"`
 	Ip_memory  string `json:"ip_memory"`
@@ -33,6 +35,13 @@ var Memoria []byte
 var Frames []byte
 
 var MemoriaLibre bool = true 
+
+type PseudocodigoRequest struct {
+    PID          int           `json:"pid"`
+    Instrucciones []globals_structs.Instrucciones `json:"instrucciones"`
+}
+
+var PseudocodeTable = make(map[int][]globals_structs.Instrucciones)
 
 
 

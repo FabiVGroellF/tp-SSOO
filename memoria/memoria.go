@@ -7,6 +7,7 @@ import (
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/utils"
 )
 
 func main() {
@@ -24,8 +25,10 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
-	mux.HandleFunc("GET /verificar_espacio", globals.NotificarEspacio)
-	mux.HandleFunc("POST /escribir", globals.EscribirEnMemoria)
+	mux.HandleFunc("GET /verificar_espacio", utils.NotificarEspacio)
+	//mux.HandleFunc("POST /escribir", utils.EscribirEnMemoria)
+	mux.HandleFunc("GET /instruccion", utils.GetInstruccion)
+	mux.HandleFunc("POST /cargar_pseudocodigo", utils.CargarPseudocodigo)
 
 	puerto_memoria := ":" + strconv.Itoa(globals.MemoriaConfig.Port_memory)
 	err := http.ListenAndServe(puerto_memoria, mux)

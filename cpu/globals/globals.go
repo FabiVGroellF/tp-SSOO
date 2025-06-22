@@ -34,9 +34,6 @@ var Operaciones = map[string]OperacionHandler{
 	"EXIT":        handlers.ExitHandler{},
 }
 
-type Instrucciones struct {
-	Operacion string `json:"operacion"`
-	Argumentos []string `json:"argumentos"`
-}
+
 
 

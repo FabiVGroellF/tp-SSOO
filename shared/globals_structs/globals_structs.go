@@ -24,3 +24,8 @@ type CicloInstruccionRequest struct {
     PID int `json:"pid"`
     PC  int `json:"pc"`
 }
+
+type Instrucciones struct {
+	Operacion string `json:"operacion"`
+	Argumentos []string `json:"argumentos"`
+}
