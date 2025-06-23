@@ -102,25 +102,25 @@ func CicloInstruccion(w http.ResponseWriter, request *http.Request) {
 
 }
 
-func fetch(pc int, pid int) (globals.Instrucciones, error) {
+func fetch(pc int, pid int) (globals_structs.Instrucciones, error) {
 
 	// TODO: LOG Fetch Instrucción: “## PID: <PID> - FETCH - Program Counter: <PROGRAM_COUNTER>”.
 	url := fmt.Sprintf("http://%s:%d/instruccion?pid=%d&pc=%d", globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, pid, pc)
 	resp, err := http.Get(url)
 	if err != nil {
-		return globals.Instrucciones{}, err
+		return globals_structs.Instrucciones{}, err
 	}
 	defer resp.Body.Close()
 
-	var instr globals.Instrucciones
+	var instr globals_structs.Instrucciones
 	if err := json.NewDecoder(resp.Body).Decode(&instr); err != nil {
-		return globals.Instrucciones{}, err
+		return globals_structs.Instrucciones{}, err
 	}
 
 	return instr, nil
 }
 
-func decode(instr globals.Instrucciones) (globals.OperacionHandler, error) {
+func decode(instr globals_structs.Instrucciones) (globals.OperacionHandler, error) {
 	handler, ok := globals.Operaciones[instr.Operacion]
 	if !ok {
 		return nil, fmt.Errorf("instrucción '%s' no soportada", instr.Operacion)
@@ -128,7 +128,7 @@ func decode(instr globals.Instrucciones) (globals.OperacionHandler, error) {
 	return handler, nil
 }
 
-func execute(handler globals.OperacionHandler, instr globals.Instrucciones, pid int, pc int) (int, error) {
+func execute(handler globals.OperacionHandler, instr globals_structs.Instrucciones, pid int, pc int) (int, error) {
 	nuevoPC, err := handler.Ejecutar(pid, pc, instr.Operacion ,instr.Argumentos)
 	if err != nil {
 		return 0, fmt.Errorf("error al ejecutar la instrucción: %v", err)

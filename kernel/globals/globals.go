@@ -63,3 +63,8 @@ var CPUsActivas []globals_structs.DatosCPU
 
 // Administracion de Memoria
 var MemoriaLibre bool = true		   // TODO: Debe consultar a memoria
+
+type PseudocodigoRequest struct {
+    PID          int           `json:"pid"`
+    Instrucciones []globals_structs.Instrucciones `json:"instrucciones"`
+}

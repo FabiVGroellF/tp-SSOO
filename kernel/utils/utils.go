@@ -1,14 +1,18 @@
 package utils
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"strings"
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
-
 )
 
 func IniciarIO(w http.ResponseWriter, request *http.Request) {
@@ -68,7 +72,89 @@ func ConectarCPU(w http.ResponseWriter, request *http.Request){
 
 	globals.CPUsActivas = append(globals.CPUsActivas, datosCPU)
 
+	// ESTE CODIGO COMENTADO ES PARA PROBAR EL CICLO DE INSTRUCCION
+
+	// env := globals_structs.CicloInstruccionRequest{
+	// 	PID: 1, // TODO: Cambiar por el PID del proceso que se va a ejecutar
+	// 	PC:  3, // TODO: Cambiar por el PC del proceso que se va a ejecutar
+	// }
+
+	// jsonData, err:= json.Marshal(env)
+	
+	// url := fmt.Sprintf("http://%s:%v/ciclo_instruccion", datosCPU.Ip, datosCPU.Puerto)
+	// resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
+	// if err != nil {
+	// 	fmt.Println("error haciendo POST a memoria: %w", err)
+    //     return 
+    // }
+    // defer resp.Body.Close()
+
 	log.Printf("Datos CPU recibidos: ID: %d, IP: %s, Puerto: %d", datosCPU.Id, datosCPU.Ip, datosCPU.Puerto)
 	w.WriteHeader(http.StatusCreated)
 	w.Write([]byte("CPU registrada correctamente"))
+}
+
+func CargarCodigo(ip string, puerto int) {
+
+	// CODIGO PARA CARGAR EL PSEUDOCODIGO DESDE UN ARCHIVO A MEMORIA
+	instrucciones, err := parsearArchivoPseudocodigo("./utils/test.txt")
+    if err != nil {
+		fmt.Println("error al leer el archivo")
+		return 
+    }
+	payload := globals.PseudocodigoRequest{
+        PID:           1,
+        Instrucciones: instrucciones,
+    }
+
+    jsonData, err := json.Marshal(payload)
+    if err != nil {
+		fmt.Println("error serializando JSON: %w", err)
+        return 
+    }
+	url := fmt.Sprintf("http://%s:%v/cargar_pseudocodigo", ip, puerto)
+	resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
+    if err != nil {
+		fmt.Println("error haciendo POST a memoria: %w", err)
+        return 
+    }
+    defer resp.Body.Close()
+
+    if resp.StatusCode != http.StatusCreated {
+		fmt.Printf("memoria devolvió código inesperado: %d", resp.StatusCode)
+        return 
+    }
+
+    fmt.Println("Pseudocódigo enviado correctamente a Memoria")
+}
+
+func parsearArchivoPseudocodigo(filePath string) ([]globals_structs.Instrucciones, error) {
+    var instrucciones []globals_structs.Instrucciones
+
+    file, err := os.Open(filePath)
+    if err != nil {
+        return nil, fmt.Errorf("no se pudo abrir el archivo: %w", err)
+    }
+    defer file.Close()
+
+    scanner := bufio.NewScanner(file)
+    for scanner.Scan() {
+        linea := strings.TrimSpace(scanner.Text())
+        if linea == "" {
+            continue // ignorar líneas vacías
+        }
+
+        partes := strings.Fields(linea)
+        instruccion := globals_structs.Instrucciones{
+            Operacion:  partes[0],
+            Argumentos: partes[1:],
+        }
+        instrucciones = append(instrucciones, instruccion)
+    }
+
+    if err := scanner.Err(); err != nil {
+        return nil, fmt.Errorf("error leyendo el archivo: %w", err)
+    }
+
+    return instrucciones, nil
 }
