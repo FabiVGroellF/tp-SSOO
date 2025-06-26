@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"fmt"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/utils"
@@ -32,7 +33,8 @@ func main() {
 	log.Printf("IO %s a espera de peticiones en el puerto %d", ioName, globals.IoConfig.Port_io)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/iniciarIO", utils.IniciarIO)
-	err := http.ListenAndServe(":8081", mux) //TODO : Cambiar el puerto a globals.IoConfig.Port_io
+	serverAddr := fmt.Sprintf(":%d", globals.IoConfig.Port_io) // Crea la dirección del servidor usando el puerto especificado en globals.IoConfig
+	err := http.ListenAndServe(serverAddr, mux) // Inicia el servidor HTTP usando la dirección creada
 	if err != nil {
 		panic(err)
 	}
