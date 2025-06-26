@@ -2,8 +2,8 @@ package main
 
 import (
 	"log"
-	"os"
 	"net/http"
+	"os"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/utils"
@@ -16,19 +16,20 @@ func main() {
 		log.Println("Uso: ./io [nombre]")
 		os.Exit(1) //
 	}
+	ioName := os.Args[1]
 
 	// Se configura el logger
 	utils_globales.ConfigurarLogger("io.log")
 
 	// Se carga el archivo de configuración
 	globals.IoConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
-	log.Println("IO", os.Args[1], "configurado en puerto:", globals.IoConfig.Port_io)
+	log.Println("IO", ioName, "configurado en puerto:", globals.IoConfig.Port_io)
 
 	// Se registra el dispositivo de IO en el kernel haciendo un handshake inicial|
-	utils.RegistrarIO(globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker, os.Args[1])
+	utils.RegistrarIO(globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker, ioName)
 
 	// Se inicia el servidor HTTP para recibir peticiones del kernel
-	log.Printf("IO %s a espera de peticiones en el puerto %d", os.Args[1], globals.IoConfig.Port_io)
+	log.Printf("IO %s a espera de peticiones en el puerto %d", ioName, globals.IoConfig.Port_io)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/iniciarIO", utils.IniciarIO)
 	err := http.ListenAndServe(":8081", mux) //TODO : Cambiar el puerto a globals.IoConfig.Port_io
