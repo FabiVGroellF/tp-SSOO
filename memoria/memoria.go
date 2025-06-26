@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	utils_globales.ConfigurarLogger("../utils/loggers/memoria.log")
+	utils_globales.ConfigurarLogger("memoria.log")
 
 	globals.MemoriaConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
 

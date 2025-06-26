@@ -4,17 +4,16 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
-	// "time"
+	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 )
 
 // Función para inciar el dispositivo de IO enviando sus datos al kernel y quedando en espera a las peticiones del kernel
-func IniciarIO(ip string, puerto int, nombreIO string) {
+func RegistrarIO(ip string, puerto int, nombreIO string) {
 	// Se crea el handshake a enviar al kernel
 	handshake := globals_structs.DatosIO{
 		Nombre: nombreIO,
@@ -29,23 +28,31 @@ func IniciarIO(ip string, puerto int, nombreIO string) {
 	// Se envía el handshake inicial a la dirección IP y puerto especificados
 	url := fmt.Sprintf("http://%s:%d/registrarIO", ip, puerto)
 	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
+	
 	if err != nil {
 		log.Fatalf("Error al enviar el handshake inicial: %v", err)
 	}
-	defer response.Body.Close()
-
-	// Se lee la respuesta del kernel
-	responseBody, err := io.ReadAll(response.Body)
-	if err != nil {
-		log.Fatalf("Error al leer la respuesta: %v", err)
-	} 
 
 	// Se logggea la respuesta recibida del kernel
-	log.Printf("Mensaje enviado a %s:%d, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
+	log.Printf("Handshake enviado a %s:%d, status: %s", ip, puerto, response.Status)
 }
 
 // Función para atender las peticiones del kernel
-// Se loguea el inicio del dispositivo de IO
-// log.Printf("## PID: %s - Inicio de IO - Tiempo: <TIEMPO_IO>", responseBody)
-// time.Sleep(10 * time.Second) // Simulación de un retardo de 10 segundos
-// log.Printf("## PID: <PID> - Fin de IO", responseBody)
+func IniciarIO(w http.ResponseWriter, request *http.Request) {
+	// Leer el cuerpo de la solicitud
+	decoder := json.NewDecoder(request.Body)
+	var trabajoIO globals_structs.TrabajoIO
+	err := decoder.Decode(&trabajoIO)
+
+	if err != nil {
+		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+		return
+	}
+
+	// Simulación de un retardo de tiempo segundos
+	log.Printf("## PID: %d - Inicio de IO - Tiempo: %d", trabajoIO.PID, trabajoIO.Tiempo)
+	time.Sleep(time.Duration(trabajoIO.Tiempo) * time.Second)
+	log.Printf("## PID: %d - Fin de IO", trabajoIO.PID)
+
+	w.WriteHeader(http.StatusOK)
+}
