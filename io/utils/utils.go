@@ -41,4 +41,5 @@ func IniciarIO(trabajoIO globals.TrabajoIO) {
 	log.Printf("Inicio de IO: ## PID: %d - Inicio de IO - Tiempo: %d", trabajoIO.PID, trabajoIO.Tiempo) 
 	time.Sleep(trabajoIO.Tiempo) // Simula el retardo del IO
 	log.Printf("Finalización de IO: “## PID: %d - Fin de IO", trabajoIO.PID)
+	// TODO Notificar al kernel que finalizó el trabajo de la IO
 }

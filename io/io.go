@@ -3,7 +3,6 @@ package main
 import (
 	"log"
 	"os"
-	"fmt"
 	"os/signal"
 	"syscall"
 
@@ -46,8 +45,9 @@ func main() {
             utils.IniciarIO(trabajoIO)
 
         case s := <-sigs:
-            // Manejar la finalización del modulo de IO
-            fmt.Printf("Se recibió la señal %v\n", s)
+            // Maneja la finalización del modulo de IO
+            log.Printf("Se recibió la señal %v\n", s)
+			// Notificar al kernel que el dispositivo de IO se esta cerrando
             return
         }
     }
