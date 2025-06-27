@@ -14,11 +14,6 @@ type DatosIO struct { //información que manda IO a Kernel en el contacto inicia
 	Puerto int `json:"port_io"`
 }
 
-type TrabajoIO struct {
-	PID int `json:"pid"`
-	Tiempo int `json:"tiempo"`
-}
-
 type DatosCPU struct { //información que manda CPU a Kernel en el contacto inicial
 	Id int `json:"id"`
 	Ip string `json:"ip_cpu"`

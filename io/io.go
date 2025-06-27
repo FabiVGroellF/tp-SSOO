@@ -2,9 +2,10 @@ package main
 
 import (
 	"log"
-	"net/http"
 	"os"
 	"fmt"
+	"os/signal"
+	"syscall"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/utils"
@@ -29,13 +30,25 @@ func main() {
 	// Se registra el dispositivo de IO en el kernel haciendo un handshake inicial|
 	utils.RegistrarIO(globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker, ioName)
 
-	// Se inicia el servidor HTTP para recibir peticiones del kernel
-	log.Printf("IO %s a espera de peticiones en el puerto %d", ioName, globals.IoConfig.Port_io)
-	mux := http.NewServeMux()
-	mux.HandleFunc("/iniciarIO", utils.IniciarIO)
-	serverAddr := fmt.Sprintf(":%d", globals.IoConfig.Port_io) // Crea la dirección del servidor usando el puerto especificado en globals.IoConfig
-	err := http.ListenAndServe(serverAddr, mux) // Inicia el servidor HTTP usando la dirección creada
-	if err != nil {
-		panic(err)
-	}
+	// Crear un canal sin buffer para comunicarse con el Kernel
+    canalIniciarIO := make(chan globals.TrabajoIO, 0)
+
+    // Manejar las señales SIGINT y SIGTERM utilizando Signal Notify
+    sigs := make(chan os.Signal, 1)
+    signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+
+    // Bucle infinito para leer peticiones del Kernel y manejar la finalización del modulo de IO
+	log.Println("IO", ioName, "esperando peticiones del Kernel...")
+    for {
+        select {
+        case trabajoIO := <-canalIniciarIO:
+            // Hacer el trabajo de IO
+            utils.IniciarIO(trabajoIO)
+
+        case s := <-sigs:
+            // Manejar la finalización del modulo de IO
+            fmt.Printf("Se recibió la señal %v\n", s)
+            return
+        }
+    }
 }

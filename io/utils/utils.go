@@ -37,22 +37,8 @@ func RegistrarIO(ip string, puerto int, nombreIO string) {
 	log.Printf("Handshake enviado a %s:%d, status: %s", ip, puerto, response.Status)
 }
 
-// Función para atender las peticiones del kernel
-func IniciarIO(w http.ResponseWriter, request *http.Request) {
-	// Leer el cuerpo de la solicitud
-	decoder := json.NewDecoder(request.Body)
-	var trabajoIO globals_structs.TrabajoIO
-	err := decoder.Decode(&trabajoIO)
-
-	if err != nil {
-		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
-		return
-	}
-
-	// Simulación de un retardo de tiempo segundos
-	log.Printf("## PID: %d - Inicio de IO - Tiempo: %d", trabajoIO.PID, trabajoIO.Tiempo)
-	time.Sleep(time.Duration(trabajoIO.Tiempo) * time.Second)
-	log.Printf("## PID: %d - Fin de IO", trabajoIO.PID)
-
-	w.WriteHeader(http.StatusOK)
+func IniciarIO(trabajoIO globals.TrabajoIO) {
+	log.Printf("Inicio de IO: ## PID: %d - Inicio de IO - Tiempo: %d", trabajoIO.PID, trabajoIO.Tiempo) 
+	time.Sleep(trabajoIO.Tiempo) // Simula el retardo del IO
+	log.Printf("Finalización de IO: “## PID: %d - Fin de IO", trabajoIO.PID)
 }

@@ -32,29 +32,6 @@ func RegistrarIO(w http.ResponseWriter, request *http.Request) {
 	// TODO: Agregar el IO a la lista de IOs activos
 }
 
-func IniciarIO(ip string, puerto int, pid int, tiempo int) {
-		// Se crea el paquete a enviar a la IO
-		paquete := globals_structs.TrabajoIO{
-			PID: pid,
-			Tiempo: tiempo}
-	
-		body, err := json.Marshal(paquete)
-		if err != nil {
-			log.Fatalf("Error al codificar el paquete: %v", err)
-		}
-	
-		// Se envía el paquete a la dirección IP y puerto especificados
-		url := fmt.Sprintf("http://%s:%d/iniciarIO", ip, puerto)
-		response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
-		
-		if err != nil {
-			log.Fatalf("Error al enviar el paquete: %v", err)
-		}
-	
-		// Se logggea la respuesta recibida del kernel
-		log.Printf("paquete enviado a %s:%d, status: %s", ip, puerto, response.Status)
-}
-
 func CrearPCB() int {
 	// Crear un nuevo PCB
 	globals.PID++
