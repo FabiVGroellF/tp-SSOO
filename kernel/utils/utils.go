@@ -160,3 +160,17 @@ func parsearArchivoPseudocodigo(filePath string) ([]globals_structs.Instruccione
 
     return instrucciones, nil
 }
+
+func Syscalls(w http.ResponseWriter, request *http.Request) {
+	// Leer el cuerpo de la solicitud
+	decoder := json.NewDecoder(request.Body)
+	var syscallRequest globals_structs.SyscallRequest
+	err := decoder.Decode(&syscallRequest)
+
+	if err != nil {
+		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+		return
+	}
+
+	log.Printf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.Tipo, syscallRequest.Argumentos)
+}

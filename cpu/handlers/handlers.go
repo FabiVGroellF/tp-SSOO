@@ -1,8 +1,14 @@
 package handlers
 
 import (
+	"encoding/json"
 	"fmt"
+	"log"
 	"strconv"
+
+	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/utils"
 )
 
 type NoopHandler struct{}
@@ -46,6 +52,23 @@ type IOHandler struct{}
 func (io IOHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 	fmt.Printf("Ejecutando %s 4", nombre)
+
+	syscallRequest := globals_structs.SyscallRequest{
+		PID:     pid,
+		Nombre: "IO",
+		argumentos: args,
+	}
+
+	body, err := json.Marshal(syscallRequest)
+    if err != nil {
+        log.Fatalf("Error al codificar el handshake inicial: %v", err)
+    }
+
+
+	url := fmt.Sprintf("http://%s:%d/conectarCPU", globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker)
+    response := utils.EnviarPostRequest(url, body)
+	defer response.Body.Close()
+
 	return pc + 1 , nil
 }
 
