@@ -34,6 +34,23 @@ var Operaciones = map[string]OperacionHandler{
 	"EXIT":        handlers.ExitHandler{},
 }
 
+type TLBEntry struct {
+	Pagina      int
+	Marco       int
+	UltimoUso   int64 // para LRU
+	OrdenLlegada int  // para FIFO
+}
+
+
+type MMU struct {
+	PageSize        int
+	EntriesPerTable int
+	Levels          int
+	TLB             []TLBEntry
+	TLBSize         int
+	TLBAlgo         string
+	ordenActual     int
+}
 
 
 

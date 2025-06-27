@@ -1,0 +1,61 @@
+package utils
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
+)
+
+func NotificarEspacio(w http.ResponseWriter, request *http.Request) {
+	// Verifica si hay espacio suficiente en memoria para un nuevo proceso
+
+	if VerificarEspacio() {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("Hay espacio suficiente en memoria."))
+	} else {
+		w.WriteHeader(http.StatusInsufficientStorage)
+		w.Write([]byte("No hay espacio suficiente en memoria."))
+	}
+}
+
+func GetInstruccion(w http.ResponseWriter, r *http.Request) {
+	// FUNCIÓN PARA OBTENER UNA INSTRUCCIÓN DE UN PROCESO DADO SU PID Y PC, ESTA SE ENVIA AL CPU CUANDO ES LLAMADO
+    pidStr := r.URL.Query().Get("pid")
+    pcStr := r.URL.Query().Get("pc")
+
+    pid, _ := strconv.Atoi(pidStr)
+    pc, _ := strconv.Atoi(pcStr)
+
+    instructions, ok := globals.PseudocodeTable[pid]
+    if !ok {
+        http.Error(w, "PID no encontrado", http.StatusNotFound)
+        return
+    }
+
+    if pc < 0 || pc >= len(instructions) {
+        http.Error(w, "PC fuera de rango", http.StatusBadRequest)
+        return
+    }
+
+    instruction := instructions[pc]
+
+    json.NewEncoder(w).Encode(instruction)
+}
+
+
+func CargarPseudocodigo(w http.ResponseWriter, r *http.Request) {
+	// FUNCIÓN PARA CARGAR EL PSEUDOCÓDIGO DE UN PROCESO EN MEMORIA
+	var req globals.PseudocodigoRequest
+    err := json.NewDecoder(r.Body).Decode(&req)
+    if err != nil {
+        http.Error(w, "JSON inválido", http.StatusBadRequest)
+        return
+    }
+
+    // Guardar instrucciones en la tabla
+	globals.PseudocodeTable[req.PID] = req.Instrucciones
+
+    w.WriteHeader(http.StatusCreated)
+}

@@ -58,49 +58,6 @@ func validarRespuesta(response *http.Response) {
     log.Printf("Respuesta del kernel: %s, status: %s", responseBody, response.Status)
 }
 
-func CicloInstruccion(w http.ResponseWriter, request *http.Request) {
-
-	decoder := json.NewDecoder(request.Body)
-	var req globals_structs.CicloInstruccionRequest
-	err := decoder.Decode(&req)
-	if err != nil {
-		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
-		return
-	}
-
-	// FETCH
-	instr, err :=fetch(req.PC, req.PID)
-	if err != nil {
-		http.Error(w, "Error en fetch: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	// DECODE
-	handler, err := decode(instr)
-	if err != nil {
-		http.Error(w, "Error en decode: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	// EXECUTE
-	nuevoPC, err := execute(handler, instr, req.PID, req.PC)
-	if err != nil {
-		http.Error(w, "Error en execute: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	// RESPUESTA
-	resp := map[string]interface{}{
-		"pid":      req.PID,
-		"nuevo_pc": nuevoPC,
-		"estado":   "OK",
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
-
-
-}
 
 func fetch(pc int, pid int) (globals_structs.Instrucciones, error) {
 
