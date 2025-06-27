@@ -47,7 +47,7 @@ func main() {
         case s := <-sigs:
             // Maneja la finalización del modulo de IO
             log.Printf("Se recibió la señal %v\n", s)
-			// Notificar al kernel que el dispositivo de IO se esta cerrando
+			// TODO Notificar al kernel que el dispositivo de IO se esta cerrando
             return
         }
     }
