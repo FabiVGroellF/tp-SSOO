@@ -49,7 +49,15 @@ type MMU struct {
 	TLB             []TLBEntry
 	TLBSize         int
 	TLBAlgo         string
-	ordenActual     int
+	OrdenActual     int
+}
+
+var Mmu *MMU
+
+type PaginationConfig struct {
+	Page_size  int    `json:"page_size"`
+	Entries_per_page int    `json:"entries_per_page"`
+	Number_of_levels int    `json:"number_of_levels"`
 }
 
 

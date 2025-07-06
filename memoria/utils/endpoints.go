@@ -59,3 +59,14 @@ func CargarPseudocodigo(w http.ResponseWriter, r *http.Request) {
 
     w.WriteHeader(http.StatusCreated)
 }
+
+func GetConfiguracionPaginacion(w http.ResponseWriter, r *http.Request) {
+	// FUNCIÓN PARA OBTENER LA CONFIGURACIÓN DE MEMORIA
+	configuracion := globals.PaginationConfig{
+		Page_size:    globals.MemoriaConfig.Page_size,
+		Entries_per_page: globals.MemoriaConfig.Entries_per_page,
+		Number_of_levels: globals.MemoriaConfig.Number_of_levels,
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(configuracion)
+}
