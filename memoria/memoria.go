@@ -22,7 +22,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
-	mux.HandleFunc("GET /verificar_espacio", utils.NotificarEspacio)
+	mux.HandleFunc("GET /inicializar_proceso", utils.InicializarProceso)
 	mux.HandleFunc("GET /configuracion_paginacion", utils.GetConfiguracionPaginacion)
 	//mux.HandleFunc("POST /escribir", utils.EscribirEnMemoria)
 	mux.HandleFunc("GET /instruccion", utils.GetInstruccion)

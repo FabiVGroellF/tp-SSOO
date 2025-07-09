@@ -14,6 +14,8 @@ import (
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
+
 )
 
 func RegistrarIO(w http.ResponseWriter, request *http.Request) {
@@ -60,12 +62,12 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 		TAMANIO: tamanio,  
 	}
 	globals.Procesos[pcb.PID] = pcb
-	globals.ColaNew = append(globals.ColaNew, pcb.PID)
+	globals.ColaNew = append(globals.ColaNew, pcb)
 	// Notifico de forma indirecta que llego un nuevo proceso, metiendolo en la cola de NEW
 	return pcb
 }
 
-func newVacio(pcb globals.PCB) {
+func ColaNewVacio(pcb globals.PCB) {
 	if globals.ColaNew == nil {
 		inicializarProceso(pcb) // TODO
 	} else {
@@ -93,21 +95,26 @@ func revisarAlgoritmo(pcb globals.PCB) {
 
 func inicializarProceso(pcb globals.PCB) {
 	// Inicializar la cola de NEW TODO: SEMAFOROS
-	MemoriaLibre := preguntarMemoria(pcb) // TODO
+	MemoriaLibre := preguntarMemoria(pcb)
 
 	if MemoriaLibre {
 		cambiarAReady(pcb)
-	} else {
-		esperarMemoria(pcb)
 	}
-	// TODO LOGGEAR INICIALIZACION
 	
 }
 
 
 // TODO COMPLETAR FUNCION Y MEMORIA
 func preguntarMemoria(pcb globals.PCB) bool{
-	return true // TODO
+	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO)
+	
+	response:= utils_globales.EnviarGetRequest(url)
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		globals.CanalProcesoFinalizado <- true
+		preguntarMemoria(pcb) 
+	}
+	return true 
 }
 
 func cambiarAReady(pcb globals.PCB) {

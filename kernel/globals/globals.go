@@ -64,6 +64,7 @@ var CPUsActivas []globals_structs.DatosCPU
 
 // Administracion de Memoria
 var MemoriaLibre bool = true		   // TODO: Debe consultar a memoria
+var CanalProcesoFinalizado chan bool // Canal para notificar a los procesos que han finalizado
 
 type PseudocodigoRequest struct {
     PID          int           `json:"pid"`

@@ -83,3 +83,19 @@ func ConfigurarLogger(filepath string) {
     mw := io.MultiWriter(os.Stdout, logFile)
     log.SetOutput(mw)
 }
+
+func EnviarPostRequest(url string, body []byte) *http.Response {
+    response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
+    if err != nil {
+        log.Fatalf("Error al enviar la solicitud POST: %v", err)
+    }
+    return response
+}
+
+func EnviarGetRequest(url string) *http.Response {
+    response, err := http.Get(url)
+    if err != nil {
+        log.Fatalf("Error al enviar la solicitud POST: %v", err)
+    }
+    return response
+}

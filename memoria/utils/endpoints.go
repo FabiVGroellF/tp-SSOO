@@ -8,10 +8,17 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
 )
 
-func NotificarEspacio(w http.ResponseWriter, request *http.Request) {
+func InicializarProceso(w http.ResponseWriter, request *http.Request) {
 	// Verifica si hay espacio suficiente en memoria para un nuevo proceso
+	tamanio_procesoSTR := request.URL.Query().Get("tamanio_proceso")
+	tamanio_proceso, err := strconv.Atoi(tamanio_procesoSTR)
+	if err != nil {
+		http.Error(w, "Tamaño de proceso inválido", http.StatusBadRequest)
+		return
+	}
 
-	if VerificarEspacio() {
+
+	if VerificarEspacio(tamanio_proceso) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("Hay espacio suficiente en memoria."))
 	} else {
