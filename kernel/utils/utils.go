@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"sort"
 	"os"
 	"strings"
 
@@ -15,7 +14,6 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
-
 )
 
 func RegistrarIO(w http.ResponseWriter, request *http.Request) {
@@ -39,15 +37,10 @@ func RegistrarIO(w http.ResponseWriter, request *http.Request) {
 
 
 func CrearProceso(path string, tamanio int) {
-	// Agregar el nuevo proceso a la lista de procesos activos
+	// Crear un nuevo PCB
 	pcb := CrearPCB(path, tamanio)
 
-	globals.ProcesosActivos = append(globals.ProcesosActivos, pcb)
-
-	newVacio(pcb)
-	
-	// TODO Loggear el nuevo proceso creado
-	
+	globals.ColaNew = append(globals.ColaNew, pcb)
 }
 
 func CrearPCB(path string, tamanio  int) globals.PCB {
@@ -67,33 +60,8 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 	return pcb
 }
 
-func ColaNewVacio(pcb globals.PCB) {
-	if globals.ColaNew == nil {
-		inicializarProceso(pcb) // TODO
-	} else {
-		// Agregar el nuevo proceso a la cola de NEW
-		revisarAlgoritmo(pcb) // TODO en
-	}
-}
 
-func revisarAlgoritmo(pcb globals.PCB) {
-	// Revisar el algoritmo de ingreso a la cola de NEW
-	switch globals.KernelConfig.Scheduler_algorithm{
-	case "FIFO":
-		// FIFO: Se agrega al final de la cola
-		globals.ColaNew = append(globals.ColaNew, pcb)
-	case "PCP":
-		// Proceso mas chico primero: Se ordena de menor a mayor por tamaño de Proceso
-		globals.ColaNew = append(globals.ColaNew, pcb)
-		sort.Slice(globals.ColaNew, func(i, j int) bool {
-			return globals.ColaNew[i].TAMANIO < globals.ColaNew[j].TAMANIO
-		})
-	default:
-		// TODO LOGGEAR ERROR
-	}
-}
-
-func inicializarProceso(pcb globals.PCB) {
+func InicializarProceso(pcb globals.PCB) {
 	// Inicializar la cola de NEW TODO: SEMAFOROS
 	MemoriaLibre := preguntarMemoria(pcb)
 
@@ -106,7 +74,7 @@ func inicializarProceso(pcb globals.PCB) {
 
 // TODO COMPLETAR FUNCION Y MEMORIA
 func preguntarMemoria(pcb globals.PCB) bool{
-	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO)
+	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d?pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO, pcb.PID)
 	
 	response:= utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
@@ -254,3 +222,4 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 
 	log.Printf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.NombreSyscall, syscallRequest.Argumentos)
 }
+

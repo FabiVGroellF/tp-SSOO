@@ -3,10 +3,12 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/scheduler"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
@@ -14,6 +16,7 @@ func main() {
 	utils_globales.ConfigurarLogger("kernel.log")
 
 	globals.KernelConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
+	IniciarPlanificadores(os.Args)
 
 	utils_globales.EnviarMensaje(globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, "Hola Memoria, soy Kernel")
 	//TODO Borrar esta linea cuando se implemente el handshake de memoria, este esta para probar la carga del pseudocodigo
@@ -34,3 +37,20 @@ func main() {
 		log.Fatalf("Error al iniciar el servidor: %v", err)
 	}
 }	
+
+
+func IniciarPlanificadores(args []string) {
+	// Agregar el nuevo proceso a la lista de procesos activos
+	tamanio, err := strconv.Atoi(args[2])
+	pcb := utils.CrearPCB(args[1], tamanio)
+	if err != nil {
+		log.Fatalf("Error al convertir el tamaño del proceso: %v", err)
+	}
+	if tamanio <= 0 {
+		log.Fatalf("El tamaño del proceso debe ser un número entero positivo")
+	}
+	go scheduler.PlanificadorLargoPlazo(pcb)
+	go scheduler.PlanificadorCortoPlazo()
+	go scheduler.PlanificadorMedianoPlazo()
+	
+}

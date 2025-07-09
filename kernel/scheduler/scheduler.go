@@ -1,25 +1,42 @@
 package scheduler
 
 import (
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
 	"log"
+	"sort"
 	"time"
+
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"	
 )
 
-func PlanificadorLargoPlazo() {
-	for {
-		globals.MutexNew.Lock()
-		if len(globals.ColaNew) > 0 {
-			pid := globals.ColaNew[0]
-			globals.ColaNew = globals.ColaNew[1:]
-			globals.MutexReady.Lock()
-			globals.ColaReady = append(globals.ColaReady, pid)
-			globals.MutexReady.Unlock()
-			log.Printf("Proceso %d movido de NEW a READY", pid)
+func PlanificadorLargoPlazo(pcb globals.PCB) {
+	if globals.KernelConfig.Scheduler_algorithm == "FIFO" {
+		for {
+			globals.MutexNew.Lock()
+			if len(globals.ColaNew) > 0 {
+				pcb := globals.ColaNew[0]
+				globals.ColaNew = globals.ColaNew[1:]
+				globals.MutexReady.Lock()
+				globals.ColaReady = append(globals.ColaReady, pcb)
+				globals.MutexReady.Unlock()
+				utils.InicializarProceso(pcb)
+				log.Printf("Proceso %d movido de NEW a READY", pcb)
+			} else if len(globals.ColaNew) == 0 {
+				log.Println("No hay procesos en NEW")
+				utils.InicializarProceso(pcb)
+			}
+			globals.MutexNew.Unlock()
+			time.Sleep(time.Millisecond * 500)
 		}
-		globals.MutexNew.Unlock()
-		time.Sleep(time.Millisecond * 500)
+	} else if globals.KernelConfig.Scheduler_algorithm == "PMCP" {
+		for {
+			sort.Slice(globals.ColaNew, func(i, j int) bool {
+				return globals.ColaNew[i].TAMANIO < globals.ColaNew[j].TAMANIO
+			})
+
+		}
+	} else {
+		log.Fatal("Algoritmo de planificación no soportado")
 	}
 }
 
@@ -41,6 +58,10 @@ func PlanificadorCortoPlazo() {
 		}
 		time.Sleep(time.Millisecond * 300)
 	}
+}
+
+func PlanificadorMedianoPlazo() int {
+	return 0
 }
 
 // TODO: CPUOcupada y EnviarACPU
