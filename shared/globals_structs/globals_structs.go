@@ -29,3 +29,9 @@ type Instrucciones struct {
 	Operacion string `json:"operacion"`
 	Argumentos []string `json:"argumentos"`
 }
+
+type SyscallRequest struct {
+	PID int `json:"pid"`
+	NombreSyscall string `json:"nombreSyscall"`
+	Argumentos []string `json:"argumentos"`
+}

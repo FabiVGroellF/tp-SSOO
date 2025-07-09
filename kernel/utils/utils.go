@@ -15,7 +15,7 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 )
 
-func IniciarIO(w http.ResponseWriter, request *http.Request) {
+func RegistrarIO(w http.ResponseWriter, request *http.Request) {
 	// Leer el cuerpo de la solicitud
 	decoder := json.NewDecoder(request.Body)
 	var datosIO globals_structs.DatosIO
@@ -28,6 +28,8 @@ func IniciarIO(w http.ResponseWriter, request *http.Request) {
 
 	log.Printf("Datos IO recibidos: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
 	w.WriteHeader(http.StatusOK)
+
+	// TODO: Agregar el IO a la lista de IOs activos
 }
 
 func CrearPCB() int {
@@ -157,4 +159,18 @@ func parsearArchivoPseudocodigo(filePath string) ([]globals_structs.Instruccione
     }
 
     return instrucciones, nil
+}
+
+func Syscalls(w http.ResponseWriter, request *http.Request) {
+	// Leer el cuerpo de la solicitud
+	decoder := json.NewDecoder(request.Body)
+	var syscallRequest globals_structs.SyscallRequest
+	err := decoder.Decode(&syscallRequest)
+
+	if err != nil {
+		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+		return
+	}
+
+	log.Printf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.NombreSyscall, syscallRequest.Argumentos)
 }

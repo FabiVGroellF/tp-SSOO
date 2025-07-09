@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	utils_globales.ConfigurarLogger("../utils/loggers/kernel.log")
+	utils_globales.ConfigurarLogger("kernel.log")
 
 	globals.KernelConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
 
@@ -24,8 +24,9 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
-	mux.HandleFunc("POST /registrarIO", utils.IniciarIO)
+	mux.HandleFunc("POST /registrarIO", utils.RegistrarIO)
 	mux.HandleFunc("POST /conectarCPU", utils.ConectarCPU)
+	mux.HandleFunc("POST /syscalls", utils.Syscalls)
 
 	err := http.ListenAndServe(":" + puerto_kernel, mux)
 	

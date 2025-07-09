@@ -27,7 +27,7 @@ func RegistrarCPU(ip string, puerto int, id int) {
     }
 
     url := fmt.Sprintf("http://%s:%d/conectarCPU", ip, puerto)
-    response := enviarPostRequest(url, body)
+    response := EnviarPostRequest(url, body)
 
     defer response.Body.Close()
     validarRespuesta(response)
@@ -36,7 +36,7 @@ func RegistrarCPU(ip string, puerto int, id int) {
 }
 
 // Función auxiliar para enviar una solicitud POST
-func enviarPostRequest(url string, body []byte) *http.Response {
+func EnviarPostRequest(url string, body []byte) *http.Response {
     response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
     if err != nil {
         log.Fatalf("Error al enviar la solicitud POST: %v", err)
