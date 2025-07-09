@@ -23,9 +23,10 @@ var KernelConfig *Config
 type PCB struct {
 	PID int            `json:"pid"`
 	PC  int            `json:"pc"`
-	Estado string      `json:"estado"`
 	ME  map[string]int `json:"me"`
-	MT  map[string]int `json:"mt"`
+	MT  map[string]float32 `json:"mt"`
+	CODE string		 `json:"code"` // PATH de Archivo de pseudocodigo
+	TAMANIO int		 `json:"size"` // TAMAÑO de proceso
 }
 
 var PID int = 0 // PID inicial
@@ -34,12 +35,12 @@ var PID int = 0 // PID inicial
 var ListaDeEstados = [7]string{"NEW", "READY", "EXEC", "BLOCKED", "SUSP. READY", "SUSP. BLOCKED", "EXIT"}
 
 // Colas de cada estado, contienen solo PID de los procesos
-var ColaNew []int
-var ColaReady []int
-var ColaExec []int
-var ColaBlocked []int
-var ColaSuspReady []int
-var ColaSuspBlocked []int
+var ColaNew []PCB
+var ColaReady []PCB
+var ColaExec []PCB
+var ColaBlocked []PCB
+var ColaSuspReady []PCB
+var ColaSuspBlocked []PCB
 
 // Locks para sincronizacion
 var MutexNew sync.Mutex
@@ -48,15 +49,15 @@ var MutexExec sync.Mutex
 var MutexBlocked sync.Mutex
 
 // Lista de procesos activos, contiene solo PID de los procesos
-var ProcesosActivos []int
+var ProcesosActivos []PCB
 
 // Mapa de todos los procesos en el sistema
 var Procesos = make(map[int]PCB)
 
 // Administracion de IO
 var IOsActivas []int
-var ProcesosUsandoIO []int             // Debe haber un slice por cada IO, contiene solo PID de los procesos
-var ProcesosEsperandoIO []int          // Debe haber un slice por cada IO, contiene solo PID de los procesos
+var ProcesosUsandoIO []PCB             // Debe haber un slice por cada IO, contiene solo PID de los procesos
+var ProcesosEsperandoIO []PCB         // Debe haber un slice por cada IO, contiene solo PID de los procesos
 
 // Administracion de CPU
 var CPUsActivas []globals_structs.DatosCPU
