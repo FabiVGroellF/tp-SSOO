@@ -1,5 +1,9 @@
 package globals
 
+import (
+	"sync"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+)
 // Estructura para datos de configuración del kernel
 type Config struct {
 	Ip_mem                  string  `json:"ip_memory"`
@@ -38,8 +42,17 @@ var ColaBlocked []PCB
 var ColaSuspReady []PCB
 var ColaSuspBlocked []PCB
 
+// Locks para sincronizacion
+var MutexNew sync.Mutex
+var MutexReady sync.Mutex
+var MutexExec sync.Mutex
+var MutexBlocked sync.Mutex
+
 // Lista de procesos activos, contiene solo PID de los procesos
 var ProcesosActivos []PCB
+
+// Mapa de todos los procesos en el sistema
+var Procesos = make(map[int]PCB)
 
 // Administracion de IO
 var IOsActivas []int
@@ -47,7 +60,12 @@ var ProcesosUsandoIO []PCB             // Debe haber un slice por cada IO, conti
 var ProcesosEsperandoIO []PCB         // Debe haber un slice por cada IO, contiene solo PID de los procesos
 
 // Administracion de CPU
-var CPUsActivas []int                  // TODO: Ver como se identifican las CPUs
+var CPUsActivas []globals_structs.DatosCPU
 
 // Administracion de Memoria
 var MemoriaLibre bool = true		   // TODO: Debe consultar a memoria
+
+type PseudocodigoRequest struct {
+    PID          int           `json:"pid"`
+    Instrucciones []globals_structs.Instrucciones `json:"instrucciones"`
+}

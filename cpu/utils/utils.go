@@ -1,2 +1,110 @@
 package utils
 
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"strconv"
+
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+)
+
+func RegistrarCPU(ip string, puerto int, id int) {
+    handshake := globals_structs.DatosCPU{
+        Id:     id,
+        Ip:     globals.CpuConfig.Ip_cpu,
+        Puerto: globals.CpuConfig.Port_cpu,
+    }
+
+    body, err := json.Marshal(handshake)
+    if err != nil {
+        log.Fatalf("Error al codificar el handshake inicial: %v", err)
+    }
+
+    url := fmt.Sprintf("http://%s:%d/conectarCPU", ip, puerto)
+    response := EnviarPostRequest(url, body)
+
+    defer response.Body.Close()
+    validarRespuesta(response)
+
+    log.Printf("CPU %d registrada en el kernel en %s:%d", id, ip, puerto)
+}
+
+// Función auxiliar para enviar una solicitud POST
+func EnviarPostRequest(url string, body []byte) *http.Response {
+    response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
+    if err != nil {
+        log.Fatalf("Error al enviar la solicitud POST: %v", err)
+    }
+    return response
+}
+
+// Función auxiliar para validar la respuesta del servidor
+func validarRespuesta(response *http.Response) {
+    if response.StatusCode != http.StatusCreated {
+        log.Fatalf("Error al registrar la CPU: %s", response.Status)
+		os.Exit(1)
+    }
+
+    responseBody, err := io.ReadAll(response.Body)
+    if err != nil {
+        log.Fatalf("Error al leer la respuesta: %v", err)
+    }
+
+    log.Printf("Respuesta del kernel: %s, status: %s", responseBody, response.Status)
+}
+
+
+func fetch(pc int, pid int) (globals_structs.Instrucciones, error) {
+
+	// TODO: LOG Fetch Instrucción: “## PID: <PID> - FETCH - Program Counter: <PROGRAM_COUNTER>”.
+	url := fmt.Sprintf("http://%s:%d/instruccion?pid=%d&pc=%d", globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, pid, pc)
+	resp, err := http.Get(url)
+	if err != nil {
+		return globals_structs.Instrucciones{}, err
+	}
+	defer resp.Body.Close()
+
+	var instr globals_structs.Instrucciones
+	if err := json.NewDecoder(resp.Body).Decode(&instr); err != nil {
+		return globals_structs.Instrucciones{}, err
+	}
+
+	return instr, nil
+}
+
+func decode(instr globals_structs.Instrucciones) (globals.OperacionHandler, error) {
+	handler, ok := globals.Operaciones[instr.Operacion]
+	if !ok {
+		return nil, fmt.Errorf("instrucción '%s' no soportada", instr.Operacion)
+	}
+
+	if instr.Operacion == "READ" || instr.Operacion == "WRITE" {
+		dirLogica, err := strconv.Atoi(instr.Argumentos[0])
+		if err != nil {
+			return nil, fmt.Errorf("dirección lógica inválida: %v", err)
+		}
+
+		// Traducir con la MMU
+		marco, desplazamiento := ObtenerMarco(dirLogica)
+		dirFisica := marco*globals.Mmu.PageSize + desplazamiento
+
+		// Reemplazar dirección lógica por física en args[0]
+		instr.Argumentos[0] = strconv.Itoa(dirFisica)
+	}
+
+	return handler, nil
+}
+
+func execute(handler globals.OperacionHandler, instr globals_structs.Instrucciones, pid int, pc int) (int, error) {
+	nuevoPC, err := handler.Ejecutar(pid, pc, instr.Operacion ,instr.Argumentos)
+	if err != nil {
+		return 0, fmt.Errorf("error al ejecutar la instrucción: %v", err)
+	}
+	return nuevoPC, nil
+}

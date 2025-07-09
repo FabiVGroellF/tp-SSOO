@@ -1,5 +1,7 @@
 package globals
 
+import "github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/handlers"
+
 type Config struct {
 	Port_cpu int `json:"port_cpu"`
 	Ip_cpu   string `json:"ip_cpu"`
@@ -16,3 +18,47 @@ type Config struct {
 }
 
 var CpuConfig *Config
+
+type OperacionHandler interface {
+	Ejecutar(pc int, pid int, nombre string, argumentos []string) (int, error)
+}
+
+var Operaciones = map[string]OperacionHandler{
+	"NOOP":        handlers.NoopHandler{},
+	"READ":        handlers.ReadHandler{},
+	"WRITE":       handlers.WriteHandler{},
+	"GOTO":        handlers.GotoHandler{},
+	"IO":          handlers.IOHandler{},
+	"INIT_PROC":   handlers.InitProcHandler{},
+	"DUMP_MEMORY": handlers.DumpMemoryHandler{},
+	"EXIT":        handlers.ExitHandler{},
+}
+
+type TLBEntry struct {
+	Pagina      int
+	Marco       int
+	UltimoUso   int64 // para LRU
+	OrdenLlegada int  // para FIFO
+}
+
+
+type MMU struct {
+	PageSize        int
+	EntriesPerTable int
+	Levels          int
+	TLB             []TLBEntry
+	TLBSize         int
+	TLBAlgo         string
+	OrdenActual     int
+}
+
+var Mmu *MMU
+
+type PaginationConfig struct {
+	Page_size  int    `json:"page_size"`
+	Entries_per_page int    `json:"entries_per_page"`
+	Number_of_levels int    `json:"number_of_levels"`
+}
+
+
+

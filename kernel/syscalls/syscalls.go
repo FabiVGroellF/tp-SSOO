@@ -21,7 +21,7 @@ func EXIT() {
 // el nombre de la entrada/salida a usar y la cantidad de milisegundos que deberá usarla.
 
 // Primero se deberá validar que la IO solicitada exista en el sistema, si no existe ninguna IO en el sistema con el nombre solicitado, 
-// el proceso se deberá enviar a EXIT. 
+// el proceso se deberá enviar a EXIT.
 
 // En caso de que si exista al menos una instancia de IO, aun si la misma se encuentre ocupada, 
 // el kernel deberá pasar el proceso al estado BLOCKED y agregarlo a la cola de bloqueados por la IO solicitada, 
