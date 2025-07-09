@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
@@ -82,6 +83,21 @@ func decode(instr globals_structs.Instrucciones) (globals.OperacionHandler, erro
 	if !ok {
 		return nil, fmt.Errorf("instrucción '%s' no soportada", instr.Operacion)
 	}
+
+	if instr.Operacion == "READ" || instr.Operacion == "WRITE" {
+		dirLogica, err := strconv.Atoi(instr.Argumentos[0])
+		if err != nil {
+			return nil, fmt.Errorf("dirección lógica inválida: %v", err)
+		}
+
+		// Traducir con la MMU
+		marco, desplazamiento := ObtenerMarco(dirLogica)
+		dirFisica := marco*globals.Mmu.PageSize + desplazamiento
+
+		// Reemplazar dirección lógica por física en args[0]
+		instr.Argumentos[0] = strconv.Itoa(dirFisica)
+	}
+
 	return handler, nil
 }
 

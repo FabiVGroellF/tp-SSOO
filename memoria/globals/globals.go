@@ -49,6 +49,20 @@ type PaginationConfig struct {
 	Number_of_levels int    `json:"number_of_levels"`
 }
 
+type ProcesoMemoria struct {
+	TablaRaiz *TablaNivel
+}
+
+type TablaNivel struct {
+	Entradas []EntradaTabla
+}
+
+type EntradaTabla struct {
+	EsUltimoNivel bool
+	Marco         int
+	Siguiente     *TablaNivel
+}
+
 
 
 

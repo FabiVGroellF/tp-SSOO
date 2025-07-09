@@ -17,9 +17,6 @@ func main() {
 
 	globals.Memoria = make([]byte, globals.MemoriaConfig.Memory_size)
 	globals.Frames =  make([]byte, globals.MemoriaConfig.Memory_size/globals.MemoriaConfig.Page_size)
-	for i := 0; i < len(globals.Frames); i++ {
-		globals.Frames[i] = 0 // Inicializa los frames a 0
-	}
 
 	log.Println("Memoria escuchando en el puerto:", globals.MemoriaConfig.Port_memory)
 

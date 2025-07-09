@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
+	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
 )
@@ -40,13 +42,87 @@ func Init_mmu_config() {
         TLB:             make([]globals.TLBEntry, globals.CpuConfig.Tlb_entries),
         OrdenActual:     0,
     }
-    
-    fmt.Printf("MMU inicializada con: Page Size: %d, Entries/Table: %d, Levels: %d, TLB Size: %d, TLB Algorithm: %s\n", 
-        globals.Mmu.PageSize, 
-        globals.Mmu.EntriesPerTable, 
-        globals.Mmu.Levels, 
-        globals.Mmu.TLBSize, 
-        globals.Mmu.TLBAlgo)
 }
 	
 
+func ObtenerMarco(direccionLogica int) (int, int) {
+	nroPagina := direccionLogica / globals.Mmu.PageSize
+	entradas, desplazamiento := CalcularEntradas(direccionLogica)
+
+	if marco, ok := BuscarTLB(nroPagina); ok {
+		fmt.Println("TLB Hit")
+		return marco, desplazamiento
+	}
+
+	fmt.Println("TLB Miss")
+	marco := consultarMemoria(entradas) // llamada al módulo Memoria
+
+	AgregarTLB(nroPagina, marco)
+	return marco, desplazamiento
+}
+
+func CalcularEntradas(direccionLogica int) ([]int, int) {
+	nroPagina := direccionLogica / globals.Mmu.PageSize
+	desplazamiento := direccionLogica % globals.Mmu.PageSize
+
+	entradas := make([]int, globals.Mmu.Levels)
+	for x := 1; x <= globals.Mmu.Levels; x++ {
+		exp := globals.Mmu.Levels - x
+		divisor := int(math.Pow(float64(globals.Mmu.EntriesPerTable), float64(exp)))
+		entradas[x-1] = (nroPagina / divisor) % globals.Mmu.EntriesPerTable
+	}
+	return entradas, desplazamiento
+}
+
+func BuscarTLB(pagina int) (int, bool) {
+	for i, entry := range globals.Mmu.TLB {
+		if entry.Pagina == pagina {
+			if globals.Mmu.TLBAlgo == "LRU" {
+				globals.Mmu.TLB[i].UltimoUso = time.Now().UnixNano()
+			}
+			return entry.Marco, true
+		}
+	}
+	return 0, false
+}
+
+func AgregarTLB(pagina, marco int) {
+	entry := globals.TLBEntry{
+		Pagina:       pagina,
+		Marco:        marco,
+		UltimoUso:    time.Now().UnixNano(),
+		OrdenLlegada: globals.Mmu.OrdenActual,
+	}
+	globals.Mmu.OrdenActual++
+
+	if len(globals.Mmu.TLB) < globals.Mmu.TLBSize {
+		globals.Mmu.TLB = append(globals.Mmu.TLB, entry)
+		return
+	}
+
+	// Reemplazo según algoritmo
+	victima := 0
+	if globals.Mmu.TLBAlgo == "FIFO" {
+		min := globals.Mmu.TLB[0].OrdenLlegada
+		for i, e := range globals.Mmu.TLB {
+			if e.OrdenLlegada < min {
+				min = e.OrdenLlegada
+				victima = i
+			}
+		}
+	} else if globals.Mmu.TLBAlgo == "LRU" {
+		menosUsado := globals.Mmu.TLB[0].UltimoUso
+		for i, e := range globals.Mmu.TLB {
+			if e.UltimoUso < menosUsado {
+				menosUsado = e.UltimoUso
+				victima = i
+			}
+		}
+	}
+
+	globals.Mmu.TLB[victima] = entry
+}
+
+func consultarMemoria(entradas []int) int {
+	return 0
+}
