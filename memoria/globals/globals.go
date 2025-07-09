@@ -43,6 +43,26 @@ type PseudocodigoRequest struct {
 
 var PseudocodeTable = make(map[int][]globals_structs.Instrucciones)
 
+type PaginationConfig struct {
+	Page_size  int    `json:"page_size"`
+	Entries_per_page int    `json:"entries_per_page"`
+	Number_of_levels int    `json:"number_of_levels"`
+}
+
+type ProcesoMemoria struct {
+	TablaRaiz *TablaNivel
+}
+
+type TablaNivel struct {
+	Entradas []EntradaTabla
+}
+
+type EntradaTabla struct {
+	EsUltimoNivel bool
+	Marco         int
+	Siguiente     *TablaNivel
+}
+
 
 
 

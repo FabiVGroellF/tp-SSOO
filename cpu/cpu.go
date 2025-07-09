@@ -52,5 +52,7 @@ func init_configuracion(args []string) int {
 
 	globals.CpuConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
 
+	utils.Init_mmu_config()
+
 	return id
 }

@@ -17,15 +17,13 @@ func main() {
 
 	globals.Memoria = make([]byte, globals.MemoriaConfig.Memory_size)
 	globals.Frames =  make([]byte, globals.MemoriaConfig.Memory_size/globals.MemoriaConfig.Page_size)
-	for i := 0; i < len(globals.Frames); i++ {
-		globals.Frames[i] = 0 // Inicializa los frames a 0
-	}
 
 	log.Println("Memoria escuchando en el puerto:", globals.MemoriaConfig.Port_memory)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
 	mux.HandleFunc("GET /verificar_espacio", utils.NotificarEspacio)
+	mux.HandleFunc("GET /configuracion_paginacion", utils.GetConfiguracionPaginacion)
 	//mux.HandleFunc("POST /escribir", utils.EscribirEnMemoria)
 	mux.HandleFunc("GET /instruccion", utils.GetInstruccion)
 	mux.HandleFunc("POST /cargar_pseudocodigo", utils.CargarPseudocodigo)

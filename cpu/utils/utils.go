@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
@@ -26,7 +27,7 @@ func RegistrarCPU(ip string, puerto int, id int) {
     }
 
     url := fmt.Sprintf("http://%s:%d/conectarCPU", ip, puerto)
-    response := enviarPostRequest(url, body)
+    response := EnviarPostRequest(url, body)
 
     defer response.Body.Close()
     validarRespuesta(response)
@@ -58,49 +59,6 @@ func validarRespuesta(response *http.Response) {
     log.Printf("Respuesta del kernel: %s, status: %s", responseBody, response.Status)
 }
 
-func CicloInstruccion(w http.ResponseWriter, request *http.Request) {
-
-	decoder := json.NewDecoder(request.Body)
-	var req globals_structs.CicloInstruccionRequest
-	err := decoder.Decode(&req)
-	if err != nil {
-		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
-		return
-	}
-
-	// FETCH
-	instr, err :=fetch(req.PC, req.PID)
-	if err != nil {
-		http.Error(w, "Error en fetch: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	// DECODE
-	handler, err := decode(instr)
-	if err != nil {
-		http.Error(w, "Error en decode: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	// EXECUTE
-	nuevoPC, err := execute(handler, instr, req.PID, req.PC)
-	if err != nil {
-		http.Error(w, "Error en execute: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	// RESPUESTA
-	resp := map[string]interface{}{
-		"pid":      req.PID,
-		"nuevo_pc": nuevoPC,
-		"estado":   "OK",
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
-
-
-}
 
 func fetch(pc int, pid int) (globals_structs.Instrucciones, error) {
 
@@ -125,6 +83,21 @@ func decode(instr globals_structs.Instrucciones) (globals.OperacionHandler, erro
 	if !ok {
 		return nil, fmt.Errorf("instrucción '%s' no soportada", instr.Operacion)
 	}
+
+	if instr.Operacion == "READ" || instr.Operacion == "WRITE" {
+		dirLogica, err := strconv.Atoi(instr.Argumentos[0])
+		if err != nil {
+			return nil, fmt.Errorf("dirección lógica inválida: %v", err)
+		}
+
+		// Traducir con la MMU
+		marco, desplazamiento := ObtenerMarco(dirLogica)
+		dirFisica := marco*globals.Mmu.PageSize + desplazamiento
+
+		// Reemplazar dirección lógica por física en args[0]
+		instr.Argumentos[0] = strconv.Itoa(dirFisica)
+	}
+
 	return handler, nil
 }
 

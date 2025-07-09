@@ -172,5 +172,5 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 		return
 	}
 
-	log.Printf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.Tipo, syscallRequest.Argumentos)
+	log.Printf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.NombreSyscall, syscallRequest.Argumentos)
 }
