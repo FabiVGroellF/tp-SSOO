@@ -1,33 +1,73 @@
 package utils
 
 import (
+	"strconv"
+
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 )
 
+func CrearTablaDePaginas(tamaño_proceso int, pidSTR string) *globals.TablaDePagina {
+    // Crea una tabla de páginas con un tamaño dado
+    pid, err := strconv.Atoi(pidSTR)
+    if err != nil {
+        return nil
+    }
+    entradasPorTabla := globals.MemoriaConfig.Entries_per_page
+    
+    // Crear tabla de páginas multinivel
+    tablaRaiz := crearTablaNivel(1, globals.MemoriaConfig.Number_of_levels, entradasPorTabla)
+    
+    tablaDePagina := &globals.TablaDePagina{
+        TablaRaiz: tablaRaiz,
+    }
+    
+    globals.TablasDePaginasPorProceso[pid] = tablaDePagina
+    return tablaDePagina
+}
 
-func CrearTablaDePaginas(tamaño_proceso int) int {
-	// Crea una tabla de páginas con un tamaño dado, inicializada a -1
+func crearTablaNivel(nivelActual, nivelesTotales, entradasPorTabla int) *globals.TablaNivel {
+    tabla := &globals.TablaNivel{
+        Entradas: make([]globals.EntradaTabla, entradasPorTabla),
+    }
 
-	fila := (tamaño_proceso + globals.MemoriaConfig.Page_size - 1) / globals.MemoriaConfig.Page_size
-	//TODO HACER TABLA DE PAGINAS MULTINIVEl
+    for i := range tabla.Entradas {
+        if nivelActual == nivelesTotales {
+            // Último nivel → asignar marco físico real
+            tabla.Entradas[i] = globals.EntradaTabla{
+                EsUltimoNivel: true,
+                Marco:         asignarMarcoLibre(),
+            }
+        } else {
+            // Nivel intermedio → crear siguiente nivel
+            tabla.Entradas[i] = globals.EntradaTabla{
+                EsUltimoNivel: false,
+                Siguiente: crearTablaNivel(nivelActual+1, nivelesTotales, entradasPorTabla),
+            }
+        }
+    }
+    
+    return tabla
+}
 
-	//var tabla [fila][columna]int
-	var tabla map[int]int
-	for i := 0; i < fila; i++ {
-		tabla[i] = 0 // Inicializa el número de página a -1
-	}
-	return len(tabla)
+// Función para asignar un marco libre
+func asignarMarcoLibre() int {
+    for i, ocupado := range globals.Frames {
+        if ocupado == 0 {
+            globals.Frames[i] = 1 // Marcar como ocupado
+            return i
+        }
+    }
+    return -1 // No hay marcos libres
 }
 
 
-
-func VerificarEspacio(tamanio int) bool {
+func VerificarEspacio(tamanio int, pid string) bool {
 	frames_necesarios := (tamanio + globals.MemoriaConfig.Page_size - 1) / globals.MemoriaConfig.Page_size
 	frames_libres := ObtenerFramesLibres()
 
 	if frames_necesarios <= frames_libres {
-		CrearTablaDePaginas(tamanio)
+		CrearTablaDePaginas(tamanio, pid)
 		return true
 	}
 	return false

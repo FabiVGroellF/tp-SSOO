@@ -11,6 +11,7 @@ import (
 func InicializarProceso(w http.ResponseWriter, request *http.Request) {
 	// Verifica si hay espacio suficiente en memoria para un nuevo proceso
 	tamanio_procesoSTR := request.URL.Query().Get("tamanio_proceso")
+	pid := request.URL.Query().Get("pid")
 	tamanio_proceso, err := strconv.Atoi(tamanio_procesoSTR)
 	if err != nil {
 		http.Error(w, "Tamaño de proceso inválido", http.StatusBadRequest)
@@ -18,7 +19,7 @@ func InicializarProceso(w http.ResponseWriter, request *http.Request) {
 	}
 
 
-	if VerificarEspacio(tamanio_proceso) {
+	if VerificarEspacio(tamanio_proceso, pid) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("Hay espacio suficiente en memoria."))
 	} else {

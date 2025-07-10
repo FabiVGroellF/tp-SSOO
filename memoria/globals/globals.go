@@ -49,7 +49,9 @@ type PaginationConfig struct {
 	Number_of_levels int    `json:"number_of_levels"`
 }
 
-type ProcesoMemoria struct {
+var TablasDePaginasPorProceso = make(map[int]*TablaDePagina)
+
+type TablaDePagina struct {
 	TablaRaiz *TablaNivel
 }
 

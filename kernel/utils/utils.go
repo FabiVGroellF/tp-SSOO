@@ -67,6 +67,7 @@ func InicializarProceso(pcb globals.PCB) {
 
 	if MemoriaLibre {
 		cambiarAReady(pcb)
+		CargarCodigo(pcb)
 	}
 	
 }
@@ -91,9 +92,6 @@ func cambiarAReady(pcb globals.PCB) {
 
 	// Agregar el proceso a la cola de READY
 	globals.ColaReady = append(globals.ColaReady, pcb)
-}
-
-func esperarMemoria(pcb globals.PCB) {
 }
 
 func cpuExiste(id int) bool {
@@ -144,16 +142,16 @@ func ConectarCPU(w http.ResponseWriter, request *http.Request){
 	w.Write([]byte("CPU registrada correctamente"))
 }
 
-func CargarCodigo(ip string, puerto int) {
+func CargarCodigo(pcb globals.PCB) {
 
 	// CODIGO PARA CARGAR EL PSEUDOCODIGO DESDE UN ARCHIVO A MEMORIA
-	instrucciones, err := parsearArchivoPseudocodigo("./utils/test.txt")
+	instrucciones, err := parsearArchivoPseudocodigo(pcb.CODE)
     if err != nil {
 		fmt.Println("error al leer el archivo")
 		return 
     }
 	payload := globals.PseudocodigoRequest{
-        PID:           1,
+        PID:           pcb.PID,
         Instrucciones: instrucciones,
     }
 
@@ -162,7 +160,7 @@ func CargarCodigo(ip string, puerto int) {
 		fmt.Println("error serializando JSON: %w", err)
         return 
     }
-	url := fmt.Sprintf("http://%s:%v/cargar_pseudocodigo", ip, puerto)
+	url := fmt.Sprintf("http://%s:%v/cargar_pseudocodigo", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem)
 	resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
     if err != nil {
 		fmt.Println("error haciendo POST a memoria: %w", err)
