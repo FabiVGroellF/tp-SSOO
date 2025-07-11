@@ -20,7 +20,7 @@ func PlanificadorLargoPlazo(pcb globals.PCB) {
 				globals.ColaReady = append(globals.ColaReady, pcb)
 				globals.MutexReady.Unlock()
 				utils.InicializarProceso(pcb)
-				log.Printf("Proceso %d movido de NEW a READY", pcb)
+				log.Printf("Proceso %d movido de NEW a READY", pcb.PID)
 			} else if len(globals.ColaNew) == 0 {
 				log.Println("No hay procesos en NEW")
 				utils.InicializarProceso(pcb)
@@ -42,20 +42,20 @@ func PlanificadorLargoPlazo(pcb globals.PCB) {
 
 func PlanificadorCortoPlazo() {
 	for {
-		globals.MutexReady.Lock()
-		if len(globals.ColaReady) > 0 && !globals.CPUOcupada {
-			pid := globals.ColaReady[0]
-			globals.ColaReady = globals.ColaReady[1:]
-			globals.CPUOcupada = true
-			globals.MutexReady.Unlock()
+		// globals.MutexReady.Lock()
+		// if len(globals.ColaReady) > 0 && !globals.CPUOcupada {
+		// 	pid := globals.ColaReady[0]
+		// 	globals.ColaReady = globals.ColaReady[1:]
+		// 	globals.CPUOcupada = true
+		// 	globals.MutexReady.Unlock()
 
-			pcb := globals.Procesos[pid] 
-			go utils.EnviarACPU(pcb)
+		// 	pcb := globals.Procesos[pid] 
+		// 	go utils.EnviarACPU(pcb)
 
-			log.Printf("Proceso %d enviado a ejecución", pcb.PID)
-		} else {
-			globals.MutexReady.Unlock()
-		}
+		// 	log.Printf("Proceso %d enviado a ejecución", pcb.PID)
+		// } else {
+		// 	globals.MutexReady.Unlock()
+		// }
 		time.Sleep(time.Millisecond * 300)
 	}
 }

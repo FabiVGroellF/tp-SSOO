@@ -5,10 +5,9 @@ import (
 	"fmt"
 	"log"
 	"strconv"
-
-	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals_structs"
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/utils"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
 type NoopHandler struct{}
@@ -22,7 +21,8 @@ type ReadHandler struct{}
 func (r ReadHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 	// TODO LOG “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
-	fmt.Printf("Ejecutando %s 2", nombre)
+	fmt.Printf("Ejecutando %s 2 \n", nombre)
+	print("Viejo PC: ", pc, "\n")
 	return pc + 1, nil
 }
 
@@ -55,8 +55,8 @@ func (io IOHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int
 
 	syscallRequest := globals_structs.SyscallRequest{
 		PID:     pid,
-		Nombre: "IO",
-		argumentos: args,
+		NombreSyscall: "IO",
+		Argumentos: args,
 	}
 
 	body, err := json.Marshal(syscallRequest)
@@ -66,7 +66,7 @@ func (io IOHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int
 
 
 	url := fmt.Sprintf("http://%s:%d/conectarCPU", globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker)
-    response := utils.EnviarPostRequest(url, body)
+    response := utils_globales.EnviarPostRequest(url, body)
 	defer response.Body.Close()
 
 	return pc + 1 , nil

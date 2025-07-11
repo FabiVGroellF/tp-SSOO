@@ -78,3 +78,20 @@ func GetConfiguracionPaginacion(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(configuracion)
 }
+
+func ObtenerMarco(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		PID      int   `json:"pid"`
+		Entradas []int `json:"entradas"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "JSON inválido", http.StatusBadRequest)
+		return
+	}
+
+	marco := resolverMarco(req.PID, req.Entradas)
+	print("Marco obtenido: ", marco, "\n")
+	json.NewEncoder(w).Encode(map[string]int{
+		"marco": marco,
+	})
+}

@@ -7,8 +7,9 @@ import (
 	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/handlers"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/utils"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
 func main() {
@@ -51,6 +52,16 @@ func init_configuracion(args []string) int {
 	utils_globales.ConfigurarLogger("../utils/loggers/cpu_" + strconv.Itoa(id) + ".log")
 
 	globals.CpuConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
+	globals.Operaciones = map[string]globals.OperacionHandler{
+		"NOOP":        handlers.NoopHandler{},
+		"READ":        handlers.ReadHandler{},
+		"WRITE":       handlers.WriteHandler{},
+		"GOTO":        handlers.GotoHandler{},
+		"IO":          handlers.IOHandler{},
+		"INIT_PROC":   handlers.InitProcHandler{},
+		"DUMP_MEMORY": handlers.DumpMemoryHandler{},
+		"EXIT":        handlers.ExitHandler{},
+	}
 
 	utils.Init_mmu_config()
 

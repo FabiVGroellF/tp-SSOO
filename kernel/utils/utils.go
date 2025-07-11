@@ -16,22 +16,7 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
-func RegistrarIO(w http.ResponseWriter, request *http.Request) {
-	// Leer el cuerpo de la solicitud
-	decoder := json.NewDecoder(request.Body)
-	var datosIO globals_structs.DatosIO
-	err := decoder.Decode(&datosIO)
 
-	if err != nil {
-		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
-		return
-	}
-
-	log.Printf("Datos IO recibidos: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
-	w.WriteHeader(http.StatusOK)
-
-	// TODO: Agregar el IO a la lista de IOs activos
-}
 
 
 
@@ -75,7 +60,7 @@ func InicializarProceso(pcb globals.PCB) {
 
 // TODO COMPLETAR FUNCION Y MEMORIA
 func preguntarMemoria(pcb globals.PCB) bool{
-	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d?pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO, pcb.PID)
+	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d&pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO, pcb.PID)
 	
 	response:= utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
@@ -103,50 +88,14 @@ func cpuExiste(id int) bool {
     return false
 }
 
-func ConectarCPU(w http.ResponseWriter, request *http.Request){
-	// Leer el cuerpo de la solicitud
-	decoder := json.NewDecoder(request.Body)
-	var datosCPU globals_structs.DatosCPU
-	err := decoder.Decode(&datosCPU)
-	
-	if err != nil {
-		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
-		return
-	}
-	if cpuExiste(datosCPU.Id) {
-		http.Error(w, "La CPU ya está registrada", http.StatusConflict)
-		return
-	}
 
-	globals.CPUsActivas = append(globals.CPUsActivas, datosCPU)
-
-	// ESTE CODIGO COMENTADO ES PARA PROBAR EL CICLO DE INSTRUCCION
-
-	// env := globals_structs.CicloInstruccionRequest{
-	// 	PID: 1, // TODO: Cambiar por el PID del proceso que se va a ejecutar
-	// 	PC:  3, // TODO: Cambiar por el PC del proceso que se va a ejecutar
-	// }
-
-	// jsonData, err:= json.Marshal(env)
-	
-	// url := fmt.Sprintf("http://%s:%v/ciclo_instruccion", datosCPU.Ip, datosCPU.Puerto)
-	// resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
-	// if err != nil {
-	// 	fmt.Println("error haciendo POST a memoria: %w", err)
-    //     return 
-    // }
-    // defer resp.Body.Close()
-
-	log.Printf("Datos CPU recibidos: ID: %d, IP: %s, Puerto: %d", datosCPU.Id, datosCPU.Ip, datosCPU.Puerto)
-	w.WriteHeader(http.StatusCreated)
-	w.Write([]byte("CPU registrada correctamente"))
-}
 
 func CargarCodigo(pcb globals.PCB) {
 
 	// CODIGO PARA CARGAR EL PSEUDOCODIGO DESDE UN ARCHIVO A MEMORIA
 	instrucciones, err := parsearArchivoPseudocodigo(pcb.CODE)
     if err != nil {
+		log.Printf("Error al parsear el archivo de pseudocódigo: %v", err)
 		fmt.Println("error al leer el archivo")
 		return 
     }
@@ -207,17 +156,46 @@ func parsearArchivoPseudocodigo(filePath string) ([]globals_structs.Instruccione
     return instrucciones, nil
 }
 
-func Syscalls(w http.ResponseWriter, request *http.Request) {
-	// Leer el cuerpo de la solicitud
-	decoder := json.NewDecoder(request.Body)
-	var syscallRequest globals_structs.SyscallRequest
-	err := decoder.Decode(&syscallRequest)
 
-	if err != nil {
-		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
-		return
+func CicloInstruccionCpu(pid int, pc int, datosCpu globals_structs.DatosCPU) {
+
+	for {
+		env := globals_structs.CicloInstruccionRequest{
+			PID: pid,
+			PC:  pc,
+		}
+
+		jsonData, err:= json.Marshal(env)
+		if err != nil {
+			fmt.Println("error serializando JSON: %w", err)
+			return
+		}
+		
+		url := fmt.Sprintf("http://%s:%v/ciclo_instruccion", datosCpu.Ip, datosCpu.Puerto)
+		resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
+		if err != nil {
+			fmt.Println("error haciendo POST a memoria: %w", err)
+			return 
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			fmt.Printf("memoria devolvió código inesperado: %d", resp.StatusCode)
+			return 
+		}
+		
+		var respData map[string]interface{}
+        if err := json.NewDecoder(resp.Body).Decode(&respData); err != nil {
+            fmt.Printf("error decodificando respuesta: %v\n", err)
+            return
+        }
+        
+        // Update PC with the new value
+        if nuevoPC, ok := respData["nuevo_pc"].(float64); ok {
+            pc = int(nuevoPC)
+            fmt.Printf("Ciclo de instrucción ejecutado correctamente, nuevo PC: %d\n", pc)
+        } else {
+            fmt.Println("Error: No se pudo obtener el nuevo PC de la respuesta")
+            return
+        }
 	}
-
-	log.Printf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.NombreSyscall, syscallRequest.Argumentos)
 }
-

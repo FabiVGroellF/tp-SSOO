@@ -1,0 +1,82 @@
+package utils
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+
+	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+)
+
+func RegistrarIO(w http.ResponseWriter, request *http.Request) {
+	// Leer el cuerpo de la solicitud
+	decoder := json.NewDecoder(request.Body)
+	var datosIO globals_structs.DatosIO
+	err := decoder.Decode(&datosIO)
+
+	if err != nil {
+		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+		return
+	}
+
+	log.Printf("Datos IO recibidos: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
+	w.WriteHeader(http.StatusOK)
+
+	// TODO: Agregar el IO a la lista de IOs activos
+}
+
+func ConectarCPU(w http.ResponseWriter, request *http.Request){
+	// Leer el cuerpo de la solicitud
+	decoder := json.NewDecoder(request.Body)
+	var datosCPU globals_structs.DatosCPU
+	err := decoder.Decode(&datosCPU)
+	
+	if err != nil {
+		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+		return
+	}
+	if cpuExiste(datosCPU.Id) {
+		http.Error(w, "La CPU ya está registrada", http.StatusConflict)
+		return
+	}
+
+	globals.CPUsActivas = append(globals.CPUsActivas, datosCPU)
+
+	// ESTE CODIGO COMENTADO ES PARA PROBAR EL CICLO DE INSTRUCCION
+
+	// env := globals_structs.CicloInstruccionRequest{
+	// 	PID: 1, // TODO: Cambiar por el PID del proceso que se va a ejecutar
+	// 	PC:  3, // TODO: Cambiar por el PC del proceso que se va a ejecutar
+	// }
+
+	// jsonData, err:= json.Marshal(env)
+	
+	// url := fmt.Sprintf("http://%s:%v/ciclo_instruccion", datosCPU.Ip, datosCPU.Puerto)
+	// resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
+	// if err != nil {
+	// 	fmt.Println("error haciendo POST a memoria: %w", err)
+    //     return 
+    // }
+    // defer resp.Body.Close()
+	go CicloInstruccionCpu(1, 0, datosCPU)
+
+	log.Printf("Datos CPU recibidos: ID: %d, IP: %s, Puerto: %d", datosCPU.Id, datosCPU.Ip, datosCPU.Puerto)
+	w.WriteHeader(http.StatusCreated)
+	w.Write([]byte("CPU registrada correctamente"))
+}
+
+func Syscalls(w http.ResponseWriter, request *http.Request) {
+	// Leer el cuerpo de la solicitud
+	decoder := json.NewDecoder(request.Body)
+	var syscallRequest globals_structs.SyscallRequest
+	err := decoder.Decode(&syscallRequest)
+
+	if err != nil {
+		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+		return
+	}
+
+	log.Printf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.NombreSyscall, syscallRequest.Argumentos)
+}

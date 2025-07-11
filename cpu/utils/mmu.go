@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -45,17 +46,18 @@ func Init_mmu_config() {
 }
 	
 
-func ObtenerMarco(direccionLogica int) (int, int) {
+func ObtenerMarco(direccionLogica int, pid int) (int, int) {
 	nroPagina := direccionLogica / globals.Mmu.PageSize
 	entradas, desplazamiento := CalcularEntradas(direccionLogica)
-
+	// FIXME: Arreglar TLB para cuando la pagina sea la 0
 	if marco, ok := BuscarTLB(nroPagina); ok {
 		fmt.Println("TLB Hit")
 		return marco, desplazamiento
 	}
 
 	fmt.Println("TLB Miss")
-	marco := consultarMemoria(entradas) // llamada al módulo Memoria
+	marco := consultarMarcoAMemoria(entradas, pid) // llamada al módulo Memoria
+	print("Marco obtenido de Memoria: ", marco, "\n")
 
 	AgregarTLB(nroPagina, marco)
 	return marco, desplazamiento
@@ -80,6 +82,7 @@ func BuscarTLB(pagina int) (int, bool) {
 			if globals.Mmu.TLBAlgo == "LRU" {
 				globals.Mmu.TLB[i].UltimoUso = time.Now().UnixNano()
 			}
+
 			return entry.Marco, true
 		}
 	}
@@ -123,6 +126,27 @@ func AgregarTLB(pagina, marco int) {
 	globals.Mmu.TLB[victima] = entry
 }
 
-func consultarMemoria(entradas []int) int {
-	return 0
+func consultarMarcoAMemoria(entradas []int, pid int) int {
+	url := fmt.Sprintf("http://%s:%d/obtener_marco", globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem)
+
+	reqBody := map[string]interface{}{
+		"pid":      pid,
+		"entradas": entradas,
+	}
+
+	jsonData, _ := json.Marshal(reqBody)
+	resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
+	if err != nil {
+		log.Fatalf("Error al consultar Memoria: %v", err)
+	}
+	defer resp.Body.Close()
+
+	var response struct {
+		Marco int `json:"marco"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
+		log.Fatalf("Error al decodificar respuesta de Memoria: %v", err)
+	}
+
+	return response.Marco
 }
