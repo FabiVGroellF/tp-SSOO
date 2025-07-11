@@ -1,7 +1,5 @@
 package globals
 
-import "github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/handlers"
-
 type Config struct {
 	Port_cpu int `json:"port_cpu"`
 	Ip_cpu   string `json:"ip_cpu"`
@@ -23,16 +21,7 @@ type OperacionHandler interface {
 	Ejecutar(pc int, pid int, nombre string, argumentos []string) (int, error)
 }
 
-var Operaciones = map[string]OperacionHandler{
-	"NOOP":        handlers.NoopHandler{},
-	"READ":        handlers.ReadHandler{},
-	"WRITE":       handlers.WriteHandler{},
-	"GOTO":        handlers.GotoHandler{},
-	"IO":          handlers.IOHandler{},
-	"INIT_PROC":   handlers.InitProcHandler{},
-	"DUMP_MEMORY": handlers.DumpMemoryHandler{},
-	"EXIT":        handlers.ExitHandler{},
-}
+var Operaciones = map[string]OperacionHandler{}
 
 type TLBEntry struct {
 	Pagina      int

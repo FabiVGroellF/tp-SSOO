@@ -20,7 +20,7 @@ func main() {
 
 	utils_globales.EnviarMensaje(globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, "Hola Memoria, soy Kernel")
 	//TODO Borrar esta linea cuando se implemente el handshake de memoria, este esta para probar la carga del pseudocodigo
-	utils.CargarCodigo(globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem)
+	//utils.CargarCodigo(globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem)
 
 	puerto_kernel := strconv.Itoa(globals.KernelConfig.Port_ker)
 	log.Println("Kernel escuchando en el puerto", globals.KernelConfig.Port_ker)

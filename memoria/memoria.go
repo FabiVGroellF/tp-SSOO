@@ -24,6 +24,7 @@ func main() {
 	mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
 	mux.HandleFunc("GET /inicializar_proceso", utils.InicializarProceso)
 	mux.HandleFunc("GET /configuracion_paginacion", utils.GetConfiguracionPaginacion)
+	mux.HandleFunc("POST /obtener_marco", utils.ObtenerMarco)
 	//mux.HandleFunc("POST /escribir", utils.EscribirEnMemoria)
 	mux.HandleFunc("GET /instruccion", utils.GetInstruccion)
 	mux.HandleFunc("POST /cargar_pseudocodigo", utils.CargarPseudocodigo)

@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"log"
 	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
@@ -30,13 +31,14 @@ func crearTablaNivel(nivelActual, nivelesTotales, entradasPorTabla int) *globals
     tabla := &globals.TablaNivel{
         Entradas: make([]globals.EntradaTabla, entradasPorTabla),
     }
-
+    
+    log.Printf("Creando tabla de nivel %d con %d entradas", nivelActual, entradasPorTabla)
     for i := range tabla.Entradas {
         if nivelActual == nivelesTotales {
             // Último nivel → asignar marco físico real
             tabla.Entradas[i] = globals.EntradaTabla{
                 EsUltimoNivel: true,
-                Marco:         asignarMarcoLibre(),
+                Marco:         asignarMarcoLibre(),// FIXME: Asignar solo marcos necesarios
             }
         } else {
             // Nivel intermedio → crear siguiente nivel
@@ -83,3 +85,27 @@ func ObtenerFramesLibres() int {
 	return frames_libres
 }
 
+
+func resolverMarco(pid int, entradas []int) int {
+	proceso, ok := globals.TablasDePaginasPorProceso[pid]
+	if !ok {
+		log.Fatalf("PID %d no encontrado", pid)
+	}
+
+	nivel := proceso.TablaRaiz
+	for i, entrada := range entradas {
+		if entrada >= len(nivel.Entradas) {
+			log.Fatalf("Entrada %d fuera de rango en nivel %d", entrada, i)
+		}
+
+		ent := nivel.Entradas[entrada]
+		if ent.EsUltimoNivel {
+			return ent.Marco
+		} else {
+			nivel = ent.Siguiente
+		}
+	}
+
+	log.Fatal("No se llegó a un marco válido")
+	return -1
+}

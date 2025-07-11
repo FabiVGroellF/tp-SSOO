@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -9,9 +8,11 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
 func RegistrarCPU(ip string, puerto int, id int) {
@@ -27,21 +28,12 @@ func RegistrarCPU(ip string, puerto int, id int) {
     }
 
     url := fmt.Sprintf("http://%s:%d/conectarCPU", ip, puerto)
-    response := EnviarPostRequest(url, body)
+    response := utils_globales.EnviarPostRequest(url, body)
 
     defer response.Body.Close()
     validarRespuesta(response)
 
     log.Printf("CPU %d registrada en el kernel en %s:%d", id, ip, puerto)
-}
-
-// Función auxiliar para enviar una solicitud POST
-func EnviarPostRequest(url string, body []byte) *http.Response {
-    response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
-    if err != nil {
-        log.Fatalf("Error al enviar la solicitud POST: %v", err)
-    }
-    return response
 }
 
 // Función auxiliar para validar la respuesta del servidor
@@ -74,12 +66,13 @@ func fetch(pc int, pid int) (globals_structs.Instrucciones, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&instr); err != nil {
 		return globals_structs.Instrucciones{}, err
 	}
-
+	log.Printf("Instrucción obtenida: %s con argumentos: %v", instr.Operacion, instr.Argumentos)
 	return instr, nil
 }
 
-func decode(instr globals_structs.Instrucciones) (globals.OperacionHandler, error) {
+func decode(instr globals_structs.Instrucciones, pid int) (globals.OperacionHandler, error) {
 	handler, ok := globals.Operaciones[instr.Operacion]
+	log.Printf("Decodificando instrucción: %s con argumentos: %v", instr.Operacion, instr.Argumentos)
 	if !ok {
 		return nil, fmt.Errorf("instrucción '%s' no soportada", instr.Operacion)
 	}
@@ -89,9 +82,10 @@ func decode(instr globals_structs.Instrucciones) (globals.OperacionHandler, erro
 		if err != nil {
 			return nil, fmt.Errorf("dirección lógica inválida: %v", err)
 		}
+		print("Dirección lógica: ", dirLogica, "\n")
 
 		// Traducir con la MMU
-		marco, desplazamiento := ObtenerMarco(dirLogica)
+		marco, desplazamiento := ObtenerMarco(dirLogica, pid)
 		dirFisica := marco*globals.Mmu.PageSize + desplazamiento
 
 		// Reemplazar dirección lógica por física en args[0]
@@ -102,9 +96,11 @@ func decode(instr globals_structs.Instrucciones) (globals.OperacionHandler, erro
 }
 
 func execute(handler globals.OperacionHandler, instr globals_structs.Instrucciones, pid int, pc int) (int, error) {
-	nuevoPC, err := handler.Ejecutar(pid, pc, instr.Operacion ,instr.Argumentos)
+	log.Printf("Ejecutando instrucción: %s con argumentos: %v", instr.Operacion, instr.Argumentos)
+	nuevoPC, err := handler.Ejecutar(pc, pid, instr.Operacion ,instr.Argumentos)
 	if err != nil {
 		return 0, fmt.Errorf("error al ejecutar la instrucción: %v", err)
 	}
+	time.Sleep(time.Millisecond * 2000)
 	return nuevoPC, nil
 }
