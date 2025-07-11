@@ -42,11 +42,12 @@ func main() {
         select {
         case trabajoIO := <-canalIniciarIO:
             // Hacer el trabajo de IO
-            utils.IniciarIO(trabajoIO)
+            utils.IniciarIO(trabajoIO, ioName)
 
         case s := <-sigs:
             // Maneja la finalización del modulo de IO
             log.Printf("Se recibió la señal %v\n", s)
+
 			// TODO Notificar al kernel que el dispositivo de IO se esta cerrando
             return
         }

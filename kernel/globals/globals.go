@@ -55,9 +55,10 @@ var ProcesosActivos []PCB
 var Procesos = make(map[int]PCB)
 
 // Administracion de IO
-var IOsActivas []int
-var ProcesosUsandoIO []PCB             // Debe haber un slice por cada IO, contiene solo PID de los procesos
-var ProcesosEsperandoIO []PCB         // Debe haber un slice por cada IO, contiene solo PID de los procesos
+var IOsActivas []globals_structs.DatosIO 
+var ProcesosUsandoIO map[int]PCB             
+var ProcesosEsperandoIO map[string][]PCB
+
 
 // Administracion de CPU
 var CPUsActivas []globals_structs.DatosCPU

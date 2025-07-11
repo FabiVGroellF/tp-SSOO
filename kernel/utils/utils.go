@@ -89,7 +89,6 @@ func cpuExiste(id int) bool {
 }
 
 
-
 func CargarCodigo(pcb globals.PCB) {
 
 	// CODIGO PARA CARGAR EL PSEUDOCODIGO DESDE UN ARCHIVO A MEMORIA
@@ -198,4 +197,11 @@ func CicloInstruccionCpu(pid int, pc int, datosCpu globals_structs.DatosCPU) {
             return
         }
 	}
+}
+
+func desactivarIO(datosIo globals_structs.DatosIO) {
+	// Desactivar IO
+	
+
+	log.Printf("IO desactivada correctamente: %s", datosIo.Nombre)
 }

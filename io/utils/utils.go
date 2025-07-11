@@ -10,6 +10,7 @@ import (
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
 // Función para inciar el dispositivo de IO enviando sus datos al kernel y quedando en espera a las peticiones del kernel
@@ -37,9 +38,18 @@ func RegistrarIO(ip string, puerto int, nombreIO string) {
 	log.Printf("Handshake enviado a %s:%d, status: %s", ip, puerto, response.Status)
 }
 
-func IniciarIO(trabajoIO globals.TrabajoIO) {
+func IniciarIO(trabajoIO globals.TrabajoIO, nombre string) {
 	log.Printf("Inicio de IO: ## PID: %d - Inicio de IO - Tiempo: %d", trabajoIO.PID, trabajoIO.Tiempo) 
 	time.Sleep(trabajoIO.Tiempo) // Simula el retardo del IO
 	log.Printf("Finalización de IO: “## PID: %d - Fin de IO", trabajoIO.PID)
-	// TODO Notificar al kernel que finalizó el trabajo de la IO
+	url := fmt.Sprintf("http://%s:%d/trabajo_io_finalizado", globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker)
+	body, err := json.Marshal(globals_structs.TrabajoIOFinalizado{
+		PID: trabajoIO.PID,
+		NombreIO: nombre,
+	})
+	if err != nil {
+		log.Fatalf("Error al codificar el trabajo de IO finalizado: %v", err)
+	}
+	r := utils_globales.EnviarPostRequest(url, body)
+	defer r.Body.Close()
 }

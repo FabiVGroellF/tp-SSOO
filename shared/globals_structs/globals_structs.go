@@ -35,3 +35,8 @@ type SyscallRequest struct {
 	NombreSyscall string `json:"nombreSyscall"`
 	Argumentos []string `json:"argumentos"`
 }
+
+type TrabajoIOFinalizado struct {
+	PID int `json:"pid"`
+	NombreIO string `json:"nombreIO"`
+}

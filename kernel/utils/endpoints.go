@@ -22,9 +22,10 @@ func RegistrarIO(w http.ResponseWriter, request *http.Request) {
 	}
 
 	log.Printf("Datos IO recibidos: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
-	w.WriteHeader(http.StatusOK)
 
-	// TODO: Agregar el IO a la lista de IOs activos
+	globals.IOsActivas = append(globals.IOsActivas, datosIO)
+
+	w.WriteHeader(http.StatusOK)
 }
 
 func ConectarCPU(w http.ResponseWriter, request *http.Request){
@@ -79,4 +80,33 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 	}
 
 	log.Printf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.NombreSyscall, syscallRequest.Argumentos)
+}
+
+func FinalizarIO(w http.ResponseWriter, request *http.Request) {
+	// Leer el cuerpo de la solicitud
+	decoder := json.NewDecoder(request.Body)
+	var datosIO globals_structs.DatosIO
+	err := decoder.Decode(&datosIO)
+	if err != nil {
+		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+		return
+	}
+
+	desactivarIO(datosIO)
+
+	log.Printf("Finalizando IO: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
+	w.WriteHeader(http.StatusOK)
+}
+
+func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
+	// Leer el cuerpo de la solicitud
+	decoder := json.NewDecoder(request.Body)
+	var trabajoIO globals_structs.TrabajoIOFinalizado
+	err := decoder.Decode(&trabajoIO)
+	if err != nil {
+		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
 }
