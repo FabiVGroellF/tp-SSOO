@@ -78,7 +78,7 @@ func CalcularEntradas(direccionLogica int) ([]int, int) {
 
 func BuscarTLB(pagina int) (int, bool) {
 	for i, entry := range globals.Mmu.TLB {
-		if entry.Pagina == pagina {
+		if entry.Pagina == pagina && entry.Valido {
 			if globals.Mmu.TLBAlgo == "LRU" {
 				globals.Mmu.TLB[i].UltimoUso = time.Now().UnixNano()
 			}
@@ -95,6 +95,7 @@ func AgregarTLB(pagina, marco int) {
 		Marco:        marco,
 		UltimoUso:    time.Now().UnixNano(),
 		OrdenLlegada: globals.Mmu.OrdenActual,
+		Valido:       true,
 	}
 	globals.Mmu.OrdenActual++
 

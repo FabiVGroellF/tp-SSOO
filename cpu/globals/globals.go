@@ -28,6 +28,7 @@ type TLBEntry struct {
 	Marco       int
 	UltimoUso   int64 // para LRU
 	OrdenLlegada int  // para FIFO
+	Valido	  bool // Indica si la entrada es válida
 }
 
 

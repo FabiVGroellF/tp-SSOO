@@ -22,7 +22,6 @@ func (r ReadHandler) Ejecutar(pc int, pid int, nombre string, args []string) (in
 	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 	// TODO LOG “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
 	fmt.Printf("Ejecutando %s 2 \n", nombre)
-	print("Viejo PC: ", pc, "\n")
 	return pc + 1, nil
 }
 

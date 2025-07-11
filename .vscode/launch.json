@@ -27,7 +27,7 @@
             "request": "launch",
             "mode": "debug",
             "program": "${workspaceFolder}/kernel",
-            "args": ["/home/utnso/tp's/TP/tp-2025-1c-RAMFM/kernel/utils/test.txt", "100"],
+            "args": ["./test.txt", "100"],
             "cwd": "${workspaceFolder}/kernel"
         },
         {
