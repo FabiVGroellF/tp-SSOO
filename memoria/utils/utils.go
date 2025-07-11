@@ -8,16 +8,13 @@ import (
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 )
 
-func CrearTablaDePaginas(tamaño_proceso int, pidSTR string) *globals.TablaDePagina {
+func CrearTablaDePaginas(tamaño_proceso int, pid int, procesoInfo *globals.ProcesoInfo) *globals.TablaDePagina {
     // Crea una tabla de páginas con un tamaño dado
-    pid, err := strconv.Atoi(pidSTR)
-    if err != nil {
-        return nil
-    }
+    
     entradasPorTabla := globals.MemoriaConfig.Entries_per_page
     
     // Crear tabla de páginas multinivel
-    tablaRaiz := crearTablaNivel(1, globals.MemoriaConfig.Number_of_levels, entradasPorTabla)
+    tablaRaiz := crearTablaNivel(1, globals.MemoriaConfig.Number_of_levels, entradasPorTabla, procesoInfo)
     
     tablaDePagina := &globals.TablaDePagina{
         TablaRaiz: tablaRaiz,
@@ -27,24 +24,32 @@ func CrearTablaDePaginas(tamaño_proceso int, pidSTR string) *globals.TablaDePag
     return tablaDePagina
 }
 
-func crearTablaNivel(nivelActual, nivelesTotales, entradasPorTabla int) *globals.TablaNivel {
+func crearTablaNivel(nivelActual, nivelesTotales, entradasPorTabla int, procesoInfo *globals.ProcesoInfo) *globals.TablaNivel {
     tabla := &globals.TablaNivel{
         Entradas: make([]globals.EntradaTabla, entradasPorTabla),
     }
     
     log.Printf("Creando tabla de nivel %d con %d entradas", nivelActual, entradasPorTabla)
     for i := range tabla.Entradas {
-        if nivelActual == nivelesTotales {
-            // Último nivel → asignar marco físico real
-            tabla.Entradas[i] = globals.EntradaTabla{
-                EsUltimoNivel: true,
-                Marco:         asignarMarcoLibre(),// FIXME: Asignar solo marcos necesarios
+        if procesoInfo.FrameNecesarios > 0 {
+            if nivelActual == nivelesTotales {
+                // Último nivel → asignar marco físico real
+                tabla.Entradas[i] = globals.EntradaTabla{
+                    EsUltimoNivel: true,
+                    Marco:         asignarMarcoLibre(procesoInfo),// FIXME: Asignar solo marcos necesarios
+                }
+            } else {
+                // Nivel intermedio → crear siguiente nivel
+                tabla.Entradas[i] = globals.EntradaTabla{
+                    EsUltimoNivel: false,
+                    Siguiente: crearTablaNivel(nivelActual+1, nivelesTotales, entradasPorTabla, procesoInfo),
+                }
             }
         } else {
-            // Nivel intermedio → crear siguiente nivel
+            // No quedan marcos disponibles, marcar como no asignado
             tabla.Entradas[i] = globals.EntradaTabla{
-                EsUltimoNivel: false,
-                Siguiente: crearTablaNivel(nivelActual+1, nivelesTotales, entradasPorTabla),
+                EsUltimoNivel: true,
+                Marco:         -1, // Indica que no hay marco asignado
             }
         }
     }
@@ -53,10 +58,11 @@ func crearTablaNivel(nivelActual, nivelesTotales, entradasPorTabla int) *globals
 }
 
 // Función para asignar un marco libre
-func asignarMarcoLibre() int {
+func asignarMarcoLibre(procesoInfo *globals.ProcesoInfo) int {
     for i, ocupado := range globals.Frames {
         if ocupado == 0 {
             globals.Frames[i] = 1 // Marcar como ocupado
+            procesoInfo.FrameNecesarios-- // Reducir el número de marcos necesarios
             return i
         }
     }
@@ -64,15 +70,28 @@ func asignarMarcoLibre() int {
 }
 
 
-func VerificarEspacio(tamanio int, pid string) bool {
-	frames_necesarios := (tamanio + globals.MemoriaConfig.Page_size - 1) / globals.MemoriaConfig.Page_size
+func VerificarEspacio(tamanio int, pidSTR string) bool {
+    pid, err := strconv.Atoi(pidSTR)
+    if err != nil {
+        return false
+    }
+	procesoInfo := ObtenerFramesNecesarios(tamanio, pid)
 	frames_libres := ObtenerFramesLibres()
 
-	if frames_necesarios <= frames_libres {
-		CrearTablaDePaginas(tamanio, pid)
+	if procesoInfo.FrameNecesarios <= frames_libres {
+		CrearTablaDePaginas(tamanio, pid, procesoInfo)
 		return true
 	}
 	return false
+}
+
+func ObtenerFramesNecesarios(tamanio int, pid int) *globals.ProcesoInfo {
+    frames_necesarios := (tamanio + globals.MemoriaConfig.Page_size - 1) / globals.MemoriaConfig.Page_size
+    globals.InfoProcesos[pid] = &globals.ProcesoInfo{
+        PID: pid,
+        FrameNecesarios: frames_necesarios,
+    }
+    return globals.InfoProcesos[pid]
 }
 
 func ObtenerFramesLibres() int {

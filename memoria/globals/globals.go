@@ -65,6 +65,13 @@ type EntradaTabla struct {
 	Siguiente     *TablaNivel
 }
 
+type ProcesoInfo struct {
+	PID int 
+	FrameNecesarios int
+}
+
+var InfoProcesos = make(map[int]*ProcesoInfo)
+
 
 
 

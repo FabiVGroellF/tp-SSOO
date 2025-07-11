@@ -9,7 +9,7 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"	
 )
 
-func PlanificadorLargoPlazo(pcb globals.PCB) {
+func PlanificadorLargoPlazo() {
 	if globals.KernelConfig.Scheduler_algorithm == "FIFO" {
 		for {
 			globals.MutexNew.Lock()
@@ -23,7 +23,6 @@ func PlanificadorLargoPlazo(pcb globals.PCB) {
 				log.Printf("Proceso %d movido de NEW a READY", pcb.PID)
 			} else if len(globals.ColaNew) == 0 {
 				log.Println("No hay procesos en NEW")
-				utils.InicializarProceso(pcb)
 			}
 			globals.MutexNew.Unlock()
 			time.Sleep(time.Millisecond * 500)

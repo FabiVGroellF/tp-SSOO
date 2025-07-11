@@ -42,14 +42,14 @@ func main() {
 func IniciarPlanificadores(args []string) {
 	// Agregar el nuevo proceso a la lista de procesos activos
 	tamanio, err := strconv.Atoi(args[2])
-	pcb := utils.CrearPCB(args[1], tamanio)
+	utils.CrearPCB(args[1], tamanio)
 	if err != nil {
 		log.Fatalf("Error al convertir el tamaño del proceso: %v", err)
 	}
 	if tamanio <= 0 {
 		log.Fatalf("El tamaño del proceso debe ser un número entero positivo")
 	}
-	go scheduler.PlanificadorLargoPlazo(pcb)
+	go scheduler.PlanificadorLargoPlazo()
 	go scheduler.PlanificadorCortoPlazo()
 	go scheduler.PlanificadorMedianoPlazo()
 	
