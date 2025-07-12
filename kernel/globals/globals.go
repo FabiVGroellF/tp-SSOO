@@ -58,8 +58,9 @@ var ProcesosActivos []PCB
 var Procesos = make(map[int]PCB)
 
 // Administracion de IO
+//TODO : MUTEX para cada una de estas structuras
 var IOsActivas []globals_structs.DatosIO 
-var ProcesosUsandoIO map[string]PCB             
+var ProcesosUsandoIO map[string]int            
 var ProcesosEsperandoIO map[string][]globals_structs.TrabajoIO
 
 

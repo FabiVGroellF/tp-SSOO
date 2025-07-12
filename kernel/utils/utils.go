@@ -189,8 +189,19 @@ func CicloInstruccionCpu(pid int, pc int, datosCpu globals_structs.DatosCPU) {
 }
 
 func desactivarIO(datosIo globals_structs.DatosIO) {
-	// Desactivar IO
-	
+	// Eliminar el IO de la lista de IOs activas
+	for i, io := range globals.IOsActivas {
+		if io.Nombre == datosIo.Nombre {
+			globals.IOsActivas = append(globals.IOsActivas[:i], globals.IOsActivas[i+1:]...)
+			break
+		}
+	}
+	for globals.ProcesosEsperandoIO[datosIo.Nombre] != nil {
+		trabajo := globals.ProcesosEsperandoIO[datosIo.Nombre][0]
+		globals.ProcesosEsperandoIO[datosIo.Nombre] = globals.ProcesosEsperandoIO[datosIo.Nombre][1:]
+		cambiarProcesoAExit(trabajo.PID)
+		log.Printf("Proceso %d cambiado a EXIT por desactivación de IO %s", trabajo.PID, datosIo.Nombre)
+	}
 
 	log.Printf("IO desactivada correctamente: %s", datosIo.Nombre)
 }

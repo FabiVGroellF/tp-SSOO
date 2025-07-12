@@ -93,7 +93,11 @@ func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
 		return
 	}
-	pcb := globals.ProcesosUsandoIO[datosIO.Nombre]
+	pid := globals.ProcesosUsandoIO[datosIO.Nombre]
+	if pid != 0 {
+		log.Printf("El proceso %d está usando el IO %s, cambiando a EXIT", pid, datosIO.Nombre)
+		cambiarProcesoAExit(pid)
+	}
 	desactivarIO(datosIO)
 
 	log.Printf("Finalizando IO: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
@@ -129,7 +133,7 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 		} else {
 			cambiarProcesoAExit(ProcesoSiguiente.PID)
 		}
-	} else {
+	}
 
 	w.WriteHeader(http.StatusOK)
 }
