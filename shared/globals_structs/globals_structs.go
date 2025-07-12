@@ -1,5 +1,7 @@
 package globals_structs
 
+import "time"
+
 type Paquete struct {
 	Datos map[string]interface{} `json:"-"`
 }
@@ -39,4 +41,13 @@ type SyscallRequest struct {
 type TrabajoIOFinalizado struct {
 	PID int `json:"pid"`
 	NombreIO string `json:"nombreIO"`
+}
+
+type IODesconectada struct {
+	Nombre string `json:"nombre"`
+}
+
+type TrabajoIO struct {
+	PID int
+	Tiempo time.Duration
 }

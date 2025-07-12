@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/globals"
@@ -19,7 +22,8 @@ func RegistrarIO(ip string, puerto int, nombreIO string) {
 	handshake := globals_structs.DatosIO{
 		Nombre: nombreIO,
 		Ip: globals.IoConfig.Ip_io,
-		Puerto: globals.IoConfig.Port_io}
+		Puerto: globals.IoConfig.Port_io,
+	}
 
 	body, err := json.Marshal(handshake)
 	if err != nil {
@@ -38,7 +42,30 @@ func RegistrarIO(ip string, puerto int, nombreIO string) {
 	log.Printf("Handshake enviado a %s:%d, status: %s", ip, puerto, response.Status)
 }
 
-func IniciarIO(trabajoIO globals.TrabajoIO, nombre string) {
+func IniciarIOEndpoint(w http.ResponseWriter, request *http.Request) {
+	// Leer el cuerpo de la solicitud
+	decoder := json.NewDecoder(request.Body)
+	var trabajoIO globals_structs.TrabajoIO
+	err := decoder.Decode(&trabajoIO)
+
+	if err != nil {
+		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+		return
+	}
+
+	nombre := request.URL.Query().Get("nombre")
+	if nombre == "" {
+		http.Error(w, "El nombre del IO no puede estar vacío", http.StatusBadRequest)
+		return
+	}
+
+	log.Printf("Inicio de IO: ## PID: %d - Inicio de IO - Tiempo: %d", trabajoIO.PID, trabajoIO.Tiempo) 
+	go IniciarIO(trabajoIO, nombre)
+
+	w.WriteHeader(http.StatusOK)
+}
+
+func IniciarIO(trabajoIO globals_structs.TrabajoIO, nombre string){
 	log.Printf("Inicio de IO: ## PID: %d - Inicio de IO - Tiempo: %d", trabajoIO.PID, trabajoIO.Tiempo) 
 	time.Sleep(trabajoIO.Tiempo) // Simula el retardo del IO
 	log.Printf("Finalización de IO: “## PID: %d - Fin de IO", trabajoIO.PID)

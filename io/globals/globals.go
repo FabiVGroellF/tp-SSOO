@@ -1,7 +1,5 @@
 package globals
 
-import "time"
-
 
 type Config struct {
 	Ip_io   string `json:"ip_io"`
@@ -13,7 +11,3 @@ type Config struct {
 
 var IoConfig *Config
 
-type TrabajoIO struct {
-	PID int
-	Tiempo time.Duration
-}

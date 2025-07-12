@@ -2,8 +2,11 @@ package globals
 
 import (
 	"sync"
+	"time"
+
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 )
+
 // Estructura para datos de configuración del kernel
 type Config struct {
 	Ip_mem                  string  `json:"ip_memory"`
@@ -24,7 +27,7 @@ type PCB struct {
 	PID int            `json:"pid"`
 	PC  int            `json:"pc"`
 	ME  map[string]int `json:"me"`
-	MT  map[string]float32 `json:"mt"`
+	MT  map[string]time.Duration `json:"mt"`
 	CODE string		 `json:"code"` // PATH de Archivo de pseudocodigo
 	TAMANIO int		 `json:"size"` // TAMAÑO de proceso
 }
@@ -56,8 +59,8 @@ var Procesos = make(map[int]PCB)
 
 // Administracion de IO
 var IOsActivas []globals_structs.DatosIO 
-var ProcesosUsandoIO map[int]PCB             
-var ProcesosEsperandoIO map[string][]PCB
+var ProcesosUsandoIO map[string]PCB             
+var ProcesosEsperandoIO map[string][]globals_structs.TrabajoIO
 
 
 // Administracion de CPU

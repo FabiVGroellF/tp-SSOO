@@ -7,7 +7,7 @@ import (
 
 // Syscalls de Procesos
 func INIT_PROC(filepath string, tamanio int) {
-	utils.CrearProceso(filepath, tamanio)
+	utils.CrearPCB(filepath, tamanio)
 }
 
 func EXIT() {

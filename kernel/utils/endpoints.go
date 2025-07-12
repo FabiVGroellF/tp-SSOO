@@ -2,12 +2,14 @@ package utils
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
 func RegistrarIO(w http.ResponseWriter, request *http.Request) {
@@ -91,7 +93,7 @@ func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
 		return
 	}
-
+	pcb := globals.ProcesosUsandoIO[datosIO.Nombre]
 	desactivarIO(datosIO)
 
 	log.Printf("Finalizando IO: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
@@ -107,6 +109,27 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
 		return
 	}
+
+	if globals.ProcesosEsperandoIO[trabajoIO.NombreIO] != nil {
+		ProcesoSiguiente := globals.ProcesosEsperandoIO[trabajoIO.NombreIO][0]
+		io, encontrada := BuscarIo(trabajoIO.NombreIO)
+		if encontrada {
+			url := fmt.Sprintf("http://%s:%d/iniciar_io", io.Ip, io.Puerto)
+			body, err := json.Marshal(globals_structs.TrabajoIO{
+				PID:    ProcesoSiguiente.PID,
+				Tiempo: ProcesoSiguiente.Tiempo,
+			})
+			if err != nil {
+				log.Fatalf("Error al codificar el trabajo de IO: %v", err)
+			}
+			r := utils_globales.EnviarPostRequest(url, body)
+			defer r.Body.Close()
+
+			globals.ProcesosEsperandoIO[trabajoIO.NombreIO] = globals.ProcesosEsperandoIO[trabajoIO.NombreIO][1:]
+		} else {
+			cambiarProcesoAExit(ProcesoSiguiente.PID)
+		}
+	} else {
 
 	w.WriteHeader(http.StatusOK)
 }

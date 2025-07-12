@@ -9,24 +9,13 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
-
-
-
-
-
-
-func CrearProceso(path string, tamanio int) {
-	// Crear un nuevo PCB
-	pcb := CrearPCB(path, tamanio)
-
-	globals.ColaNew = append(globals.ColaNew, pcb)
-}
 
 func CrearPCB(path string, tamanio  int) globals.PCB {
 	// Crear un nuevo PCB
@@ -35,7 +24,7 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 		PID: globals.PID,
 		PC: 0,
 		ME: map[string]int{"NEW": 1, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},  // TODO: Ver como incrementar las claves
-		MT: map[string]float32{"NEW": 0, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},
+		MT: map[string]time.Duration{"NEW": 0, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},
 		CODE: path,
 		TAMANIO: tamanio,  
 	}
@@ -204,4 +193,30 @@ func desactivarIO(datosIo globals_structs.DatosIO) {
 	
 
 	log.Printf("IO desactivada correctamente: %s", datosIo.Nombre)
+}
+
+func BuscarIo(nombre string) (globals_structs.DatosIO, bool) {
+	for _, io := range globals.IOsActivas {
+		if io.Nombre == nombre {
+			return io, true
+		}
+	}
+	return globals_structs.DatosIO{}, false
+}
+
+func cambiarProcesoAExit(pid int) {
+	// Cambiar el estado del proceso a EXIT
+	pcb := globals.Procesos[pid]
+	pcb.ME["EXIT"] += 1
+	globals.Procesos[pid] = pcb
+
+	// Eliminar el proceso de la cola de READY
+	for i, p := range globals.ColaBlocked {
+		if p.PID == pid {
+			globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
+			break
+		}
+	}
+
+	log.Printf("Proceso %d cambiado a EXIT", pid)
 }
