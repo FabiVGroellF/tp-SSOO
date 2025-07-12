@@ -104,3 +104,11 @@ func execute(handler globals.OperacionHandler, instr globals_structs.Instruccion
 	time.Sleep(time.Millisecond * 2000)
 	return nuevoPC, nil
 }
+
+func ConvertirAInt(valor string) int {
+	num, err := strconv.Atoi(valor)
+	if err != nil {
+		log.Fatalf("Error al convertir el valor '%s' a entero: %v", valor, err)
+	}
+	return num
+}

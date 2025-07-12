@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
 )
@@ -88,10 +89,58 @@ func ObtenerMarco(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "JSON inválido", http.StatusBadRequest)
 		return
 	}
-
+	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay)) 
 	marco := resolverMarco(req.PID, req.Entradas)
 	print("Marco obtenido: ", marco, "\n")
 	json.NewEncoder(w).Encode(map[string]int{
 		"marco": marco,
 	})
+}
+
+func EscribirEnMemoria(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		PID      int    `json:"pid"`
+		Direccion int   `json:"direccion"`
+		Datos    string `json:"datos"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "JSON inválido", http.StatusBadRequest)
+		return
+	}
+	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay))
+	// convertir string a bytes
+	datosBytes := []byte(req.Datos)
+	copy(globals.Memoria[req.Direccion:], datosBytes)
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("Datos escritos en memoria."))
+}
+
+func LeerDeMemoria(w http.ResponseWriter, r *http.Request) {
+	pidStr := r.URL.Query().Get("pid")
+	direccionStr := r.URL.Query().Get("direccion")
+	tamañoStr := r.URL.Query().Get("tamaño")
+
+	pid, _ := strconv.Atoi(pidStr)
+	direccion, _ := strconv.Atoi(direccionStr)
+	tamaño, _ := strconv.Atoi(tamañoStr)
+
+	var response struct {
+		PID      int    `json:"pid"`
+		Direccion int   `json:"direccion"`
+		Datos    string `json:"datos"`
+	}
+	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay))
+	
+	if pid < 0 || direccion < 0 || tamaño <= 0 {
+		http.Error(w, "Parámetros inválidos", http.StatusBadRequest)
+		return
+	}
+	datos := globals.Memoria[direccion:direccion+tamaño]
+	
+	response.PID = pid
+	response.Direccion = direccion
+	response.Datos = string(datos)
+	w.WriteHeader(http.StatusOK)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
 }

@@ -57,7 +57,6 @@ func ObtenerMarco(direccionLogica int, pid int) (int, int) {
 
 	fmt.Println("TLB Miss")
 	marco := consultarMarcoAMemoria(entradas, pid) // llamada al módulo Memoria
-	print("Marco obtenido de Memoria: ", marco, "\n")
 
 	AgregarTLB(nroPagina, marco)
 	return marco, desplazamiento

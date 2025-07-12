@@ -99,3 +99,11 @@ func EnviarGetRequest(url string) *http.Response {
     }
     return response
 }
+
+func ConvertirAJson(data interface{}) []byte {
+	jsonData, err := json.Marshal(data)
+	if err != nil {
+		log.Fatalf("Error al convertir a JSON: %v", err)
+	}
+	return jsonData
+}

@@ -50,5 +50,16 @@ type PaginationConfig struct {
 	Number_of_levels int    `json:"number_of_levels"`
 }
 
+type WriteRequest struct {
+	PID      int    `json:"pid"`
+	Direccion int   `json:"direccion"`
+	Datos    string `json:"datos"`
+}
+
+type ReadResponse struct {
+	PID      int    `json:"pid"`
+	Direccion int   `json:"direccion"`
+	Datos    string `json:"datos"`
+}
 
 
