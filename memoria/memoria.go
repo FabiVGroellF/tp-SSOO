@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -17,7 +19,7 @@ func main() {
 	globals.Memoria = make([]byte, globals.MemoriaConfig.Memory_size)
 	globals.Frames =  make([]byte, globals.MemoriaConfig.Memory_size/globals.MemoriaConfig.Page_size)
 
-	log.Println("Memoria escuchando en el puerto:", globals.MemoriaConfig.Port_memory)
+	slog.Debug(fmt.Sprintf("Memoria escuchando en el puerto: %d", globals.MemoriaConfig.Port_memory))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)

@@ -51,7 +51,7 @@ func GetInstruccion(w http.ResponseWriter, r *http.Request) {
     }
 
     instruccion := instrucciones[pc]
-	slog.Debug(fmt.Sprintf("## PID: %d - Obtener instrucción: %d - Instrucción: %s %s", pid, pc, instruccion.Operacion, instruccion.Argumentos))
+	slog.Info(fmt.Sprintf("## PID: %d - Obtener instrucción: %d - Instrucción: %s %s", pid, pc, instruccion.Operacion, instruccion.Argumentos))
 
     json.NewEncoder(w).Encode(instruccion)
 }

@@ -54,13 +54,13 @@ func EnviarMensaje(ip string, puerto int, mensajeTXT string) {
 	}
 
 	// Log de la respuesta
-	log.Printf("Mensaje enviado a %s:%v, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
+	slog.Debug(fmt.Sprintf("Mensaje enviado a %s:%v, respuesta: %s status: %s", ip, puerto, responseBody, response.Status))
 }
 
 
 func RecibirMessage(w http.ResponseWriter, request *http.Request) {
 	decoder := json.NewDecoder(request.Body)
-	log.Println("Recibiendo mensaje")
+	slog.Debug("Recibiendo mensaje")
 	var mensaje globals_structs.Mensaje
 	err := decoder.Decode(&mensaje)
 	if err != nil {
@@ -70,7 +70,7 @@ func RecibirMessage(w http.ResponseWriter, request *http.Request) {
 		return
 	}
 
-	log.Printf("Mensaje recibido: %s", mensaje)
+	slog.Debug(fmt.Sprintf("Mensaje recibido: %s", mensaje))
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Mensaje recibido"))

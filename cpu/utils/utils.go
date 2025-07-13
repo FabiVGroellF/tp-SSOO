@@ -72,7 +72,7 @@ func fetch(pc int, pid int) (globals_structs.Instrucciones, error) {
 
 func decode(instr globals_structs.Instrucciones, pid int) (globals.OperacionHandler, error) {
 	handler, ok := globals.Operaciones[instr.Operacion]
-	log.Printf("Decodificando instrucción: %s con argumentos: %v", instr.Operacion, instr.Argumentos)
+	slog.Debug(fmt.Sprintf("Decodificando instrucción: %s con argumentos: %v", instr.Operacion, instr.Argumentos))
 	if !ok {
 		return nil, fmt.Errorf("instrucción '%s' no soportada", instr.Operacion)
 	}
