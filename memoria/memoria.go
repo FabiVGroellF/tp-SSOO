@@ -6,14 +6,13 @@ import (
 	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/utils"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
 func main() {
-	utils_globales.ConfigurarLogger("memoria.log")
-
 	globals.MemoriaConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
+	utils_globales.ConfigurarLogger("memoria.log", globals.MemoriaConfig.Log_level)
 
 	globals.Memoria = make([]byte, globals.MemoriaConfig.Memory_size)
 	globals.Frames =  make([]byte, globals.MemoriaConfig.Memory_size/globals.MemoriaConfig.Page_size)

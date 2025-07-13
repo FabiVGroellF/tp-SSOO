@@ -3,7 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -15,8 +15,7 @@ import (
 
 type NoopHandler struct{}
 func (n NoopHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
-	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
-	fmt.Printf("Ejecutando %s 1", nombre)
+	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args))
 	return pc + 1, nil
 }
 
@@ -32,14 +31,14 @@ func (r ReadHandler) Ejecutar(pc int, pid int, nombre string, args []string) (in
 	response := utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		log.Fatalf("Error al leer de memoria: %s", response.Status)
-		return pc, fmt.Errorf("Error al leer de memoria")
+		slog.Error(fmt.Sprintf("Error al leer de memoria: %s", response.Status))
+		return pc, fmt.Errorf("error al leer de memoria")
 	}
 
 	var resp globals.ReadResponse
 	if err := json.NewDecoder(response.Body).Decode(&resp); err != nil {
-		log.Fatalf("Error al decodificar la respuesta de lectura: %v", err)
-		return pc, fmt.Errorf("Error al decodificar la respuesta de lectura")
+		slog.Error("Error al decodificar la respuesta de lectura", slog.String("error", err.Error()))
+		return pc, fmt.Errorf("error al decodificar la respuesta de lectura")
 	}
 	fmt.Printf("Valor leído: %s\n", resp.Datos)
 	return pc + 1, nil
@@ -63,8 +62,8 @@ func (w WriteHandler) Ejecutar(pc int, pid int, nombre string, args []string) (i
 	defer response.Body.Close()
 
 	if response.StatusCode != http.StatusOK {
-		log.Fatalf("Error al escribir en memoria: %s", response.Status)
-		return pc, fmt.Errorf("Error al escribir en memoria")
+		slog.Error(fmt.Sprintf("Error al escribir en memoria: %s", response.Status))
+		return pc, fmt.Errorf("error al escribir en memoria")
 	}
 	return pc + 1, nil
 }
@@ -79,14 +78,14 @@ func (g GotoHandler) Ejecutar(pc int, pid int, nombre string, args []string) (in
 	if err != nil {
 		return pc, fmt.Errorf("GOTO")
 	}
-	fmt.Printf("Ejecutando %s", nombre)
+	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args[0]))
 	return nuevoPC, nil
 }
 
 type IOHandler struct{}
 func (io IOHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
-	fmt.Printf("Ejecutando %s 4", nombre)
+	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args))
 
 	syscallRequest := globals_structs.SyscallRequest{
 		PID:     pid,
@@ -96,7 +95,7 @@ func (io IOHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int
 
 	body, err := json.Marshal(syscallRequest)
     if err != nil {
-        log.Fatalf("Error al codificar el handshake inicial: %v", err)
+		slog.Error("Error al codificar el handshake inicial", slog.String("error", err.Error()))
     }
 
 
@@ -110,20 +109,20 @@ func (io IOHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int
 type InitProcHandler struct{}
 func (ip InitProcHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
-	fmt.Printf("Ejecutando %s 5", nombre)
+	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args))
 	return pc + 1, nil
 }
 
 type DumpMemoryHandler struct{}
 func (dm DumpMemoryHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
-	fmt.Printf("Ejecutando %s 6", nombre)
+	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args))
 	return pc + 1, nil
 }
 
 type ExitHandler struct{}
 func (e ExitHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
-	fmt.Printf("Ejecutando %s 7", nombre)
+	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args))
 	return pc + 1, nil
 }

@@ -13,9 +13,10 @@ import (
 )
 
 func main() {
-	utils_globales.ConfigurarLogger("kernel.log")
+	
 
 	globals.KernelConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
+	utils_globales.ConfigurarLogger("kernel.log", globals.KernelConfig.Log_level)
 	IniciarPlanificadores(os.Args)
 
 	utils_globales.EnviarMensaje(globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, "Hola Memoria, soy Kernel")

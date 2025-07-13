@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -17,7 +19,7 @@ func main() {
 	id := init_configuracion(os.Args)
 	
 	puerto_cpu := strconv.Itoa(globals.CpuConfig.Port_cpu)
-	log.Println("CPU configurada con puerto:", globals.CpuConfig.Port_cpu)
+	slog.Debug(fmt.Sprintf("CPU configurada con puerto: %d", globals.CpuConfig.Port_cpu))
 
 	// Simula enviar una instrucción o mensaje
 	utils_globales.EnviarMensaje(globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, "Hola Memoria, soy CPU")
@@ -48,10 +50,10 @@ func init_configuracion(args []string) int {
         log.Println("El identificador debe ser un número entero.")
         os.Exit(1)
     }
-	
-	utils_globales.ConfigurarLogger("../utils/loggers/cpu_" + strconv.Itoa(id) + ".log")
-
 	globals.CpuConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
+	
+	utils_globales.ConfigurarLogger("../utils/loggers/cpu_" + strconv.Itoa(id) + ".log", globals.CpuConfig.Log_level)
+
 	globals.Operaciones = map[string]globals.OperacionHandler{
 		"NOOP":        handlers.NoopHandler{},
 		"READ":        handlers.ReadHandler{},

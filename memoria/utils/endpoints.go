@@ -2,6 +2,8 @@ package utils
 
 import (
 	"encoding/json"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -37,20 +39,21 @@ func GetInstruccion(w http.ResponseWriter, r *http.Request) {
     pid, _ := strconv.Atoi(pidStr)
     pc, _ := strconv.Atoi(pcStr)
 
-    instructions, ok := globals.PseudocodeTable[pid]
+    instrucciones, ok := globals.PseudocodeTable[pid]
     if !ok {
         http.Error(w, "PID no encontrado", http.StatusNotFound)
         return
     }
 
-    if pc < 0 || pc >= len(instructions) {
+    if pc < 0 || pc >= len(instrucciones) {
         http.Error(w, "PC fuera de rango", http.StatusBadRequest)
         return
     }
 
-    instruction := instructions[pc]
+    instruccion := instrucciones[pc]
+	slog.Debug(fmt.Sprintf("## PID: %d - Obtener instrucción: %d - Instrucción: %s %s", pid, pc, instruccion.Operacion, instruccion.Argumentos))
 
-    json.NewEncoder(w).Encode(instruction)
+    json.NewEncoder(w).Encode(instruccion)
 }
 
 
@@ -91,7 +94,7 @@ func ObtenerMarco(w http.ResponseWriter, r *http.Request) {
 	}
 	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay)) 
 	marco := resolverMarco(req.PID, req.Entradas)
-	print("Marco obtenido: ", marco, "\n")
+	slog.Debug(fmt.Sprintf("Marco obtenido: %d", marco))
 	json.NewEncoder(w).Encode(map[string]int{
 		"marco": marco,
 	})
@@ -107,6 +110,8 @@ func EscribirEnMemoria(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "JSON inválido", http.StatusBadRequest)
 		return
 	}
+	tamaño := len(req.Datos)
+	slog.Info(fmt.Sprintf("## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", req.PID, req.Direccion, tamaño))
 	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay))
 	// convertir string a bytes
 	datosBytes := []byte(req.Datos)
@@ -129,8 +134,9 @@ func LeerDeMemoria(w http.ResponseWriter, r *http.Request) {
 		Direccion int   `json:"direccion"`
 		Datos    string `json:"datos"`
 	}
+	slog.Info(fmt.Sprintf("## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", pid, direccion, tamaño))
 	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay))
-	
+
 	if pid < 0 || direccion < 0 || tamaño <= 0 {
 		http.Error(w, "Parámetros inválidos", http.StatusBadRequest)
 		return

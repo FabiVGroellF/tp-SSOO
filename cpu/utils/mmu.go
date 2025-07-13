@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"log/slog"
 	"math"
 	"net/http"
 	"time"
@@ -19,7 +20,7 @@ func Init_mmu_config() {
     // Realizar la solicitud HTTP GET
     resp, err := http.Get(url)
     if err != nil {
-        log.Fatalf("Error al enviar la solicitud POST: %v", err)
+        slog.Error(fmt.Sprintf("Error al enviar la solicitud POST: %v", err))
     }
     defer resp.Body.Close()
     
@@ -51,14 +52,16 @@ func ObtenerMarco(direccionLogica int, pid int) (int, int) {
 	entradas, desplazamiento := CalcularEntradas(direccionLogica)
 	// FIXME: Arreglar TLB para cuando la pagina sea la 0
 	if marco, ok := BuscarTLB(nroPagina); ok {
-		fmt.Println("TLB Hit")
+		slog.Info(fmt.Sprintf("PID: %d - TLB HIT - Pagina: %d", pid, nroPagina))
 		return marco, desplazamiento
 	}
 
-	fmt.Println("TLB Miss")
+	slog.Info(fmt.Sprintf("PID: %d - TLB MISS - Pagina: %d", pid, nroPagina))
 	marco := consultarMarcoAMemoria(entradas, pid) // llamada al módulo Memoria
 
 	AgregarTLB(nroPagina, marco)
+
+	slog.Info(fmt.Sprintf("PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pid, nroPagina, marco))
 	return marco, desplazamiento
 }
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 
@@ -75,12 +76,31 @@ func RecibirMessage(w http.ResponseWriter, request *http.Request) {
 	w.Write([]byte("Mensaje recibido"))
 }
 
-func ConfigurarLogger(filepath string) {
+func ConfigurarLogger(filepath string, nivel string) {
     logFile, err := os.OpenFile(filepath, os.O_CREATE|os.O_APPEND|os.O_RDWR, 0666)
     if err != nil {
         panic(err)
     }
     mw := io.MultiWriter(os.Stdout, logFile)
+	var level slog.Level
+	switch nivel {
+		case "DEBUG":
+			level = slog.LevelDebug
+		case "INFO":
+			level = slog.LevelInfo
+		case "WARN":
+			level = slog.LevelWarn
+		case "ERROR":
+			level = slog.LevelError
+		default:
+			level = slog.LevelInfo
+	}
+	// Configure handler options with the selected level
+    opts := &slog.HandlerOptions{
+        Level: level,
+    }
+	handlers := slog.NewTextHandler(mw, opts)
+	slog.SetDefault(slog.New(handlers))
     log.SetOutput(mw)
 }
 

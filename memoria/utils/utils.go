@@ -1,7 +1,9 @@
 package utils
 
 import (
+	"fmt"
 	"log"
+	"log/slog"
 	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
@@ -29,7 +31,7 @@ func crearTablaNivel(nivelActual, nivelesTotales, entradasPorTabla int, procesoI
         Entradas: make([]globals.EntradaTabla, entradasPorTabla),
     }
     
-    log.Printf("Creando tabla de nivel %d con %d entradas", nivelActual, entradasPorTabla)
+    slog.Debug(fmt.Sprintf("Creando tabla de nivel %d con %d entradas", nivelActual, entradasPorTabla))
     for i := range tabla.Entradas {
         if procesoInfo.FrameNecesarios > 0 {
             if nivelActual == nivelesTotales {
@@ -80,6 +82,7 @@ func VerificarEspacio(tamanio int, pidSTR string) bool {
 
 	if procesoInfo.FrameNecesarios <= frames_libres {
 		CrearTablaDePaginas(tamanio, pid, procesoInfo)
+        slog.Info(fmt.Sprintf("## PID: %d - Proceso Creado - Tamaño: %d", pid, tamanio))
 		return true
 	}
 	return false

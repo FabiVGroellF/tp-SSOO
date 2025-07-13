@@ -25,10 +25,11 @@ func main() {
 	ioName := os.Args[1]
 
 	// Se configura el logger
-	utils_globales.ConfigurarLogger("io.log")
+	
 
 	// Se carga el archivo de configuración
 	globals.IoConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
+	utils_globales.ConfigurarLogger("io.log", globals.IoConfig.Log_level)
 	log.Println("IO", ioName, "configurado en puerto:", globals.IoConfig.Port_io)
 
 	// Se registra el dispositivo de IO en el kernel haciendo un handshake inicial|
