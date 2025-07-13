@@ -70,7 +70,6 @@ func (w WriteHandler) Ejecutar(pc int, pid int, nombre string, args []string) (i
 
 type GotoHandler struct{}
 func (g GotoHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
-	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”. 
 	if len(args) != 1 {
 		return pc,fmt.Errorf("GOTO")
 	}
@@ -84,7 +83,6 @@ func (g GotoHandler) Ejecutar(pc int, pid int, nombre string, args []string) (in
 
 type IOHandler struct{}
 func (io IOHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
-	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args))
 
 	syscallRequest := globals_structs.SyscallRequest{
@@ -108,21 +106,18 @@ func (io IOHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int
 
 type InitProcHandler struct{}
 func (ip InitProcHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
-	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args))
 	return pc + 1, nil
 }
 
 type DumpMemoryHandler struct{}
 func (dm DumpMemoryHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
-	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args))
 	return pc + 1, nil
 }
 
 type ExitHandler struct{}
 func (e ExitHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
-	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
 	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args))
 	return pc + 1, nil
 }

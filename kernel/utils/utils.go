@@ -46,8 +46,6 @@ func InicializarProceso(pcb globals.PCB) {
 	
 }
 
-
-// TODO COMPLETAR FUNCION Y MEMORIA
 func preguntarMemoria(pcb globals.PCB) bool{
 	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d&pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO, pcb.PID)
 	

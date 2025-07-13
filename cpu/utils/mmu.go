@@ -50,7 +50,6 @@ func Init_mmu_config() {
 func ObtenerMarco(direccionLogica int, pid int) (int, int) {
 	nroPagina := direccionLogica / globals.Mmu.PageSize
 	entradas, desplazamiento := CalcularEntradas(direccionLogica)
-	// FIXME: Arreglar TLB para cuando la pagina sea la 0
 	if marco, ok := BuscarTLB(nroPagina); ok {
 		slog.Info(fmt.Sprintf("PID: %d - TLB HIT - Pagina: %d", pid, nroPagina))
 		return marco, desplazamiento

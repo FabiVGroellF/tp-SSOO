@@ -38,7 +38,7 @@ func crearTablaNivel(nivelActual, nivelesTotales, entradasPorTabla int, procesoI
                 // Último nivel → asignar marco físico real
                 tabla.Entradas[i] = globals.EntradaTabla{
                     EsUltimoNivel: true,
-                    Marco:         asignarMarcoLibre(procesoInfo),// FIXME: Asignar solo marcos necesarios
+                    Marco:         asignarMarcoLibre(procesoInfo),
                 }
             } else {
                 // Nivel intermedio → crear siguiente nivel
