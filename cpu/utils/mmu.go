@@ -44,15 +44,24 @@ func Init_mmu_config() {
         TLB:             make([]globals.TLBEntry, globals.CpuConfig.Tlb_entries),
         OrdenActual:     0,
     }
+	globals.Cache = &globals.CacheStruct{
+		Entradas: make([]globals.EntradaCache, globals.CpuConfig.Cache_entries),
+		Puntero: 0,
+	}
 }
 	
 
-func ObtenerMarco(direccionLogica int, pid int) (int, int) {
-	nroPagina := direccionLogica / globals.Mmu.PageSize
+func ObtenerMarco(direccionLogica int, pid int) (int, int, int) {
+	nroPagina := CalcularNroPaginas(direccionLogica)
 	entradas, desplazamiento := CalcularEntradas(direccionLogica)
+
+	if estaEnCache := EstaEnCache(nroPagina); estaEnCache == 1 {
+		return 0, 0, estaEnCache
+	}
+
 	if marco, ok := BuscarTLB(nroPagina); ok {
 		slog.Info(fmt.Sprintf("PID: %d - TLB HIT - Pagina: %d", pid, nroPagina))
-		return marco, desplazamiento
+		return marco, desplazamiento, 0
 	}
 
 	slog.Info(fmt.Sprintf("PID: %d - TLB MISS - Pagina: %d", pid, nroPagina))
@@ -61,7 +70,12 @@ func ObtenerMarco(direccionLogica int, pid int) (int, int) {
 	AgregarTLB(nroPagina, marco)
 
 	slog.Info(fmt.Sprintf("PID: %d - OBTENER MARCO - Página: %d - Marco: %d", pid, nroPagina, marco))
-	return marco, desplazamiento
+	return marco, desplazamiento, 0
+}
+
+func CalcularNroPaginas(direccionLogica int) int {
+	nroPagina := direccionLogica / globals.Mmu.PageSize
+	return nroPagina
 }
 
 func CalcularEntradas(direccionLogica int) ([]int, int) {
@@ -124,7 +138,7 @@ func AgregarTLB(pagina, marco int) {
 			}
 		}
 	}
-
+	slog.Debug(fmt.Sprintf("Reemplazando entrada TLB: %d con nueva entrada: %d", victima, pagina))
 	globals.Mmu.TLB[victima] = entry
 }
 

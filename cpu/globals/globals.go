@@ -62,4 +62,19 @@ type ReadResponse struct {
 	Datos    string `json:"datos"`
 }
 
+type EntradaCache struct {
+	Pagina     int
+	Contenido  []byte
+	Usado      bool
+	Modificado bool
+	Valido     bool
+}
+
+type CacheStruct struct {
+	Entradas []EntradaCache
+	Puntero int
+}
+
+var Cache *CacheStruct
+
 

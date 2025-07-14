@@ -21,34 +21,46 @@ func (n NoopHandler) Ejecutar(pc int, pid int, nombre string, args []string) (in
 
 type ReadHandler struct{}
 func (r ReadHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
-	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
-	// TODO LOG “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
-	fmt.Printf("Ejecutando %s 2 \n", nombre)
-	direccion := utils.ConvertirAInt(args[0])
+	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args[:2]))
+	direccion := utils.ConvertirAInt(args[2])
 	tamaño := utils.ConvertirAInt(args[1])
+	estaEnCache := args[3] // Este argumento es el resultado de la función EstaEnCache
 
-	url := fmt.Sprintf("http://%s:%d/leer?pid=%d&direccion=%d&tamaño=%d", globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, pid, direccion, tamaño)
-	response := utils_globales.EnviarGetRequest(url)
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		slog.Error(fmt.Sprintf("Error al leer de memoria: %s", response.Status))
-		return pc, fmt.Errorf("error al leer de memoria")
-	}
+	if estaEnCache == "1" {
+		// Leer desde la cache
+		cacheContenido, pagina := utils.LeerCache(direccion, tamaño)
+		if cacheContenido == nil {
+			slog.Error(fmt.Sprintf("Error al leer desde la cache: Página %d no encontrada", pagina))
+			return pc + 1, fmt.Errorf("error al leer desde la cache")
+		}
+		slog.Info(fmt.Sprintf("PID: %d - Acción: Leer - Dirección Física: Leido en Cacha Pagina: %d - Valor: %s", pid, pagina, cacheContenido))
+		return pc + 1, nil
+	} else {
+		url := fmt.Sprintf("http://%s:%d/leer?pid=%d&direccion=%d&tamaño=%d", globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, pid, direccion, tamaño)
+		response := utils_globales.EnviarGetRequest(url)
+		defer response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			slog.Error(fmt.Sprintf("Error al leer de memoria: %s", response.Status))
+			return pc, fmt.Errorf("error al leer de memoria")
+		}
 
-	var resp globals.ReadResponse
-	if err := json.NewDecoder(response.Body).Decode(&resp); err != nil {
-		slog.Error("Error al decodificar la respuesta de lectura", slog.String("error", err.Error()))
-		return pc, fmt.Errorf("error al decodificar la respuesta de lectura")
+		var resp globals.ReadResponse
+		if err := json.NewDecoder(response.Body).Decode(&resp); err != nil {
+			slog.Error("Error al decodificar la respuesta de lectura", slog.String("error", err.Error()))
+			return pc, fmt.Errorf("error al decodificar la respuesta de lectura")
+		}
+		// TODO Añadir a la cache
+		slog.Info(fmt.Sprintf("PID: %d - Acción: Leer - Dirección Física: %s - Valor: %s", pid, args[2], resp.Datos))
+		return pc + 1, nil
 	}
-	fmt.Printf("Valor leído: %s\n", resp.Datos)
-	return pc + 1, nil
+	
 }
 
 type WriteHandler struct{}
 func (w WriteHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
-	// TODO “## PID: <PID> - Ejecutando: <INSTRUCCION> - <PARAMETROS>”.
-	// TODO LOG “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
-	direccion := utils.ConvertirAInt(args[0])
+	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args[:2]))
+	slog.Info(fmt.Sprintf("PID: %d - Acción: ESCRIBIR - Dirección Física: %s - Valor: %s", pid, args[2], args[1]))
+	direccion := utils.ConvertirAInt(args[2])
 
 	body := globals.WriteRequest{
 		PID: pid,

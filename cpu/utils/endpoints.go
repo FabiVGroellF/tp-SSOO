@@ -25,7 +25,7 @@ func CicloInstruccion(w http.ResponseWriter, request *http.Request) {
 	}
 
 	// DECODE
-	handler, err := decode(instr, req.PID)
+	handler, err := decode(&instr, req.PID)
 	if err != nil {
 		http.Error(w, "Error en decode: "+err.Error(), http.StatusBadRequest)
 		return

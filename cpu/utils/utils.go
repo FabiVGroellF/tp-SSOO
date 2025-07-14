@@ -70,7 +70,7 @@ func fetch(pc int, pid int) (globals_structs.Instrucciones, error) {
 	return instr, nil
 }
 
-func decode(instr globals_structs.Instrucciones, pid int) (globals.OperacionHandler, error) {
+func decode(instr *globals_structs.Instrucciones, pid int) (globals.OperacionHandler, error) {
 	handler, ok := globals.Operaciones[instr.Operacion]
 	slog.Debug(fmt.Sprintf("Decodificando instrucción: %s con argumentos: %v", instr.Operacion, instr.Argumentos))
 	if !ok {
@@ -85,11 +85,11 @@ func decode(instr globals_structs.Instrucciones, pid int) (globals.OperacionHand
 		slog.Debug(fmt.Sprintf("Dirección lógica: %d \n", dirLogica))
 
 		// Traducir con la MMU
-		marco, desplazamiento := ObtenerMarco(dirLogica, pid)
+		marco, desplazamiento, estaEnCache := ObtenerMarco(dirLogica, pid)
 		dirFisica := marco*globals.Mmu.PageSize + desplazamiento
 
-		// Reemplazar dirección lógica por física en args[0]
-		instr.Argumentos[0] = strconv.Itoa(dirFisica)
+		instr.Argumentos = append(instr.Argumentos, strconv.Itoa(dirFisica))
+		instr.Argumentos = append(instr.Argumentos, strconv.Itoa(estaEnCache))
 	}
 
 	return handler, nil
