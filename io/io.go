@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -17,56 +18,58 @@ import (
 )
 
 func main() {
-	// Revisa que se haya agregado el nombre del dispositivo de IO al iniciar el programa
+	ioName := init_configuracion(os.Args)
+	slog.Debug(fmt.Sprintf("IO %s configurado en puerto: %v", ioName, globals.IoConfig.Port_io))
+
+	// Manda al kernel los datos del IO
+	utils.RegistrarIO(globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker, ioName)
+
+	// Manejar las señales SIGINT y SIGTERM utilizando Signal Notify
+    go signalHandler(ioName)
+
+	// Configurar el servidor HTTP para recibit las peticiones del kernel
+	puerto_io := strconv.Itoa(globals.IoConfig.Port_io)
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /iniciar_io", utils.IniciarIOEndpoint)
+	err := http.ListenAndServe(":" + puerto_io, mux)
+	if err != nil {
+		slog.Error(fmt.Sprintf("Error al iniciar el servidor: %v", err))
+		os.Exit(1)
+	}
+}
+
+func init_configuracion(args []string) string {
+	// Revisa que se haya agregado el nombre del dispositivo de IO al iniciar el modulo
 	if len(os.Args) < 2 {
 		log.Println("Uso: ./io [nombre]")
 		os.Exit(1) //
 	}
-	ioName := os.Args[1]
+	ioName := args[1]
 
-	// Se configura el logger
-	
-
-	// Se carga el archivo de configuración
 	globals.IoConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
-	utils_globales.ConfigurarLogger("io.log", globals.IoConfig.Log_level)
-	log.Println("IO", ioName, "configurado en puerto:", globals.IoConfig.Port_io)
+	utils_globales.ConfigurarLogger(ioName + ".log", globals.IoConfig.Log_level)
 
-	// Se registra el dispositivo de IO en el kernel haciendo un handshake inicial|
-	utils.RegistrarIO(globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker, ioName)
-	// Manejar las señales SIGINT y SIGTERM utilizando Signal Notify
-    go signalHandler(ioName)
-
-	puerto_io := strconv.Itoa(globals.IoConfig.Port_io)
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /iniciar_io", utils.IniciarIOEndpoint)
-
-	err := http.ListenAndServe(":" + puerto_io, mux)
-	
-	if err != nil {
-		log.Fatalf("Error al iniciar el servidor: %v", err)
-	}
-            
+	return ioName
 }
 
-func signalHandler(ioName string) {
-	// Manejar las señales SIGINT y SIGTERM utilizando Signal Notify
+func signalHandler(ioName string) { // Maneja las señales de interrupción y finalización de IO
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+
 	for {
 		s := <-sigs
-		// Maneja la finalización del modulo de IO
-		log.Printf("Se recibió la señal %v, en la io: %s\n", s, ioName)
+		slog.Debug(fmt.Sprintf("Se recibió la señal %v, en la io: %s\n", s, ioName))
+
+		// Se envia notificación al kernel de que el IO se está desconectando
 		url := fmt.Sprintf("http://%s:%d/finalizar_io", globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker)
 		body, err := json.Marshal(globals_structs.IODesconectada{
 			Nombre: ioName,
 		})
 		if err != nil {
-			log.Fatalf("Error al codificar la desconexión del IO: %v", err)
+			slog.Error(fmt.Sprintf("Error al codificar la desconexión del IO: %v", err))
+			os.Exit(1)
 		}
 		r := utils_globales.EnviarPostRequest(url, body)
-		defer r.Body.Close()
-		return
+		r.Body.Close()
 	}
 }

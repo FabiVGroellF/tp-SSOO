@@ -41,7 +41,6 @@ func main() {
 	}
 }	
 
-
 func IniciarPlanificadores(args []string) {
 	// Agregar el nuevo proceso a la lista de procesos activos
 	tamanio, err := strconv.Atoi(args[2])
@@ -49,8 +48,8 @@ func IniciarPlanificadores(args []string) {
 	if err != nil {
 		log.Fatalf("Error al convertir el tamaño del proceso: %v", err)
 	}
-	if tamanio <= 0 {
-		log.Fatalf("El tamaño del proceso debe ser un número entero positivo")
+	if tamanio < 0 {
+		log.Fatalf("El tamaño del proceso debe ser mayor o igual a 0")
 	}
 	go scheduler.PlanificadorLargoPlazo()
 	go scheduler.PlanificadorCortoPlazo()

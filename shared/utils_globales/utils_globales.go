@@ -13,46 +13,40 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 )
 
-func InitConfiguracion[Config any](filepath string) *Config {
-	// Inicializa la configuración del sistema
+func InitConfiguracion[Config any](filepath string) *Config {  // Crea el struct de configuracion con el archivo de config
 	var Configuracion *Config
 
 	configFile, err := os.Open(filepath)
 	if err != nil {
 		slog.Error(fmt.Sprintf("Error al abrir el archivo de configuración: %v", err))
+		os.Exit(1)
 	}
-
 	defer configFile.Close()
+
 	decoder := json.NewDecoder(configFile)
 	decoder.Decode(&Configuracion)
-
 	return Configuracion
 }
 
 func EnviarMensaje(ip string, puerto int, mensajeTXT string) {
-	// Crear el mensaje a enviar
-	mensaje := globals_structs.Mensaje{Mensaje: mensajeTXT}
-	body, err := json.Marshal(mensaje)
+	// Enviar mensaje servidor
+	url := fmt.Sprintf("http://%s:%v/recibir_mensaje", ip, puerto)
+	body, err := json.Marshal(globals_structs.Mensaje{Mensaje: mensajeTXT})
 	if err != nil {
 		slog.Error(fmt.Sprintf("Error al codificar el mensaje: %v", err))
+		os.Exit(1)
 	}
-
-	// Enviar el mensaje a la dirección IP y puerto especificados
-	url := fmt.Sprintf("http://%s:%v/recibir_mensaje", ip, puerto)
-	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
-	if err != nil {
-		slog.Error(fmt.Sprintf("Error al enviar el mensaje: %v", err))
-	}
-	defer response.Body.Close()
+	r := EnviarPostRequest(url, body)
+	defer r.Body.Close()
 
 	// Leer la respuesta del servidor
-	responseBody, err := io.ReadAll(response.Body)
+	responseBody, err := io.ReadAll(r.Body)
 	if err != nil {
 		slog.Error(fmt.Sprintf("Error al leer la respuesta: %v", err))
 	}
 
-	// Log de la respuesta
-	slog.Debug(fmt.Sprintf("Mensaje enviado a %s:%v, respuesta: %s status: %s", ip, puerto, responseBody, response.Status))
+	// Log de la respuesta del servidor
+	slog.Debug(fmt.Sprintf("Mensaje enviado a %s:%v, respuesta: %s status: %s", ip, puerto, responseBody, r.Status))
 }
 
 func RecibirMessage(w http.ResponseWriter, request *http.Request) {
