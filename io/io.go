@@ -47,7 +47,7 @@ func init_configuracion(args []string) string {
 	ioName := args[1]
 
 	globals.IoConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
-	utils_globales.ConfigurarLogger(ioName + ".log", globals.IoConfig.Log_level)
+	utils_globales.ConfigurarLogger("io_" + ioName + ".log", globals.IoConfig.Log_level)
 
 	return ioName
 }
@@ -58,18 +58,21 @@ func signalHandler(ioName string) { // Maneja las señales de interrupción y fi
 
 	for {
 		s := <-sigs
-		slog.Debug(fmt.Sprintf("Se recibió la señal %v, en la io: %s\n", s, ioName))
+		slog.Debug(fmt.Sprintf("Se recibió la señal %v, en el IO: %s", s, ioName))
 
 		// Se envia notificación al kernel de que el IO se está desconectando
 		url := fmt.Sprintf("http://%s:%d/finalizar_io", globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker)
-		body, err := json.Marshal(globals_structs.IODesconectada{
+		body, err := json.Marshal(globals_structs.IODesconectada{ // TODO Usar funcion ConvertirAJson
 			Nombre: ioName,
 		})
 		if err != nil {
 			slog.Error(fmt.Sprintf("Error al codificar la desconexión del IO: %v", err))
 			os.Exit(1)
 		}
+		slog.Debug(fmt.Sprintf("Notificando al Kernel que esta finalizando el IO %s", ioName))
 		r := utils_globales.EnviarPostRequest(url, body)
 		r.Body.Close()
+
+		os.Exit(0)
 	}
 }

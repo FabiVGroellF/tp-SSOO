@@ -32,7 +32,6 @@ func PlanificadorLargoPlazo() {
 			sort.Slice(globals.ColaNew, func(i, j int) bool {
 				return globals.ColaNew[i].TAMANIO < globals.ColaNew[j].TAMANIO
 			})
-
 		}
 	} else {
 		log.Fatal("Algoritmo de planificación no soportado")
