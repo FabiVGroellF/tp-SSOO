@@ -17,7 +17,13 @@ func EXIT() {
 
 // Syscalls de Entrada Salida
 
+
+//TODO IO Y DUMP BLOQUEAN
 func IO(name string, time int) {
+	// VALIDAR IO EN LA LISTA QUE EXISTA
+	// Enviar a la IO correspondiente
+	// DESALOJAR CPU Y PROCESO
+	// AVISAR QUE EL SIGUIENTE CICLO NO SE EJECUTARA
 }
 // Para la utilización de estos módulos existirá la syscall “IO” que recibirá dos parámetros: 
 // el nombre de la entrada/salida a usar y la cantidad de milisegundos que deberá usarla.
@@ -32,3 +38,8 @@ func IO(name string, time int) {
     PID: 123,
     Tiempo: duracion.Milliseconds(),
 } */
+
+func Dump_memory() {
+	// Enviar un mensaje a memoria para que realice un dump de la memoria
+	//utils_globales.EnviarMensaje(utils.GetIpMemoria(), utils.GetPuertoMemoria(), "Dump de memoria solicitado")
+}

@@ -21,6 +21,7 @@ func RegistrarCPU(ip string, puerto int, id int) {
         Id:     id,
         Ip:     globals.CpuConfig.Ip_cpu,
         Puerto: globals.CpuConfig.Port_cpu,
+		Ocupado: false, 
     }
 
     body, err := json.Marshal(handshake)

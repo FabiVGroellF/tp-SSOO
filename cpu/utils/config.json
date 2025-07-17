@@ -5,7 +5,7 @@
     "port_memory": 8082,
     "ip_kernel": "127.0.0.1",
     "port_kernel": 8080,
-    "tlb_entries": 15,
+    "tlb_entries": 2,
     "tlb_replacement": "LRU",
     "cache_entries": 10,
     "cache_replacement": "CLOCK",

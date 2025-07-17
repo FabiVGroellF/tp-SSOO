@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -30,7 +32,7 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 	}
 	globals.Procesos[pcb.PID] = pcb
 	globals.ColaNew = append(globals.ColaNew, pcb)
-	// Notifico de forma indirecta que llego un nuevo proceso, metiendolo en la cola de NEW
+	globals.CanalColaNew <- 1 // Notifica que hay un nuevo proceso en la cola de NEW
 	return pcb
 }
 
@@ -66,7 +68,7 @@ func cambiarAReady(pcb globals.PCB) {
 	globals.ColaReady = append(globals.ColaReady, pcb)
 }
 
-func cpuExiste(id int) bool {
+func CpuExiste(id int) bool {
     for _, cpu := range globals.CPUsActivas {
         if cpu.Id == id {
             return true
@@ -143,12 +145,12 @@ func parsearArchivoPseudocodigo(filePath string) ([]globals_structs.Instruccione
 }
 
 
-func CicloInstruccionCpu(pid int, pc int, datosCpu globals_structs.DatosCPU) {
+func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU) {
 
 	for {
 		env := globals_structs.CicloInstruccionRequest{
-			PID: pid,
-			PC:  pc,
+			PID: pcb.PID,
+			PC:  pcb.PC,
 		}
 
 		jsonData, err:= json.Marshal(env)
@@ -160,12 +162,12 @@ func CicloInstruccionCpu(pid int, pc int, datosCpu globals_structs.DatosCPU) {
 		url := fmt.Sprintf("http://%s:%v/ciclo_instruccion", datosCpu.Ip, datosCpu.Puerto)
 		resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
 		if err != nil {
-			fmt.Println("error haciendo POST a memoria: %w", err)
+			fmt.Println("error haciendo POST a cpu: %w", err)
 			return 
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			fmt.Printf("memoria devolvió código inesperado: %d", resp.StatusCode)
+			fmt.Printf("cpu devolvió código inesperado: %d", resp.StatusCode)
 			return 
 		}
 		
@@ -177,16 +179,16 @@ func CicloInstruccionCpu(pid int, pc int, datosCpu globals_structs.DatosCPU) {
         
         // Update PC with the new value
         if nuevoPC, ok := respData["nuevo_pc"].(float64); ok {
-            pc = int(nuevoPC)
-            fmt.Printf("Ciclo de instrucción ejecutado correctamente, nuevo PC: %d\n", pc)
+            pcb.PC = int(nuevoPC)
+            slog.Debug(fmt.Sprintf("Ciclo de instrucción ejecutado correctamente, nuevo PC: %d\n", pcb.PC))
         } else {
-            fmt.Println("Error: No se pudo obtener el nuevo PC de la respuesta")
-            return
+            slog.Error("Error: No se pudo obtener el nuevo PC de la respuesta")
+            os.Exit(0)
         }
 	}
 }
 
-func desactivarIO(datosIo globals_structs.DatosIO) {
+func DesactivarIO(datosIo globals_structs.DatosIO) {
 	// Eliminar el IO de la lista de IOs activas
 	for i, io := range globals.IOsActivas {
 		if io.Nombre == datosIo.Nombre {
@@ -197,7 +199,7 @@ func desactivarIO(datosIo globals_structs.DatosIO) {
 	for globals.ProcesosEsperandoIO[datosIo.Nombre] != nil {
 		trabajo := globals.ProcesosEsperandoIO[datosIo.Nombre][0]
 		globals.ProcesosEsperandoIO[datosIo.Nombre] = globals.ProcesosEsperandoIO[datosIo.Nombre][1:]
-		cambiarProcesoAExit(trabajo.PID)
+		CambiarProcesoAExit(trabajo.PID)
 		log.Printf("Proceso %d cambiado a EXIT por desactivación de IO %s", trabajo.PID, datosIo.Nombre)
 	}
 
@@ -213,7 +215,7 @@ func BuscarIo(nombre string) (globals_structs.DatosIO, bool) {
 	return globals_structs.DatosIO{}, false
 }
 
-func cambiarProcesoAExit(pid int) {
+func CambiarProcesoAExit(pid int) {
 	// Cambiar el estado del proceso a EXIT
 	pcb := globals.Procesos[pid]
 	pcb.ME["EXIT"] += 1
@@ -228,4 +230,113 @@ func cambiarProcesoAExit(pid int) {
 	}
 
 	log.Printf("Proceso %d cambiado a EXIT", pid)
+}
+
+func FifoLargoPlazo(){
+	for {
+		globals.MutexNew.Lock()
+		// Espera a que haya procesos en la cola de NEW
+		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+		if len(globals.ColaNew) > 0 {
+			cambiarNewAReady()
+			globals.MutexNew.Unlock()
+		} else {
+			globals.MutexNew.Unlock()
+			slog.Debug("Planificador de Largo Plazo: Cola NEW vacía, esperando nuevos procesos")
+			colaNewConProcesos := <- globals.CanalColaNew
+			if colaNewConProcesos == 1 {
+				slog.Debug("Planificador de Largo Plazo: Notificación recibida, procesando nuevos procesos")
+				continue // Vuelve al inicio del ciclo para procesar la cola NEW
+			}
+		}
+	}
+}
+
+func PmcpLargoPlazo(){
+	for {
+		sort.Slice(globals.ColaNew, func(i, j int) bool {
+			return globals.ColaNew[i].TAMANIO < globals.ColaNew[j].TAMANIO
+		})
+		globals.MutexNew.Lock()
+		// Espera a que haya procesos en la cola de NEW
+		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+		if len(globals.ColaNew) > 0 {
+			cambiarNewAReady()
+			globals.MutexNew.Unlock()
+		} else {
+			globals.MutexNew.Unlock()
+			slog.Debug("Planificador de Largo Plazo: Cola NEW vacía, esperando nuevos procesos")
+			colaNewConProcesos := <- globals.CanalColaNew
+			if colaNewConProcesos == 1 {
+				slog.Debug("Planificador de Largo Plazo: Notificación recibida, procesando nuevos procesos")
+				continue // Vuelve al inicio del ciclo para procesar la cola NEW
+			}
+		}
+	}
+}
+
+func cambiarNewAReady(){
+	pcb := globals.ColaNew[0]
+	globals.ColaNew = globals.ColaNew[1:]
+	globals.MutexReady.Lock()
+	globals.ColaReady = append(globals.ColaReady, pcb)
+	globals.MutexReady.Unlock()
+	InicializarProceso(pcb)
+	slog.Debug(fmt.Sprintf("Proceso %d movido de NEW a READY", pcb.PID))
+}
+
+func FifoCortoPlazo() {
+	for {
+		globals.MutexReady.Lock()
+		if len(globals.ColaReady) > 0 && CpuOcupadas() {
+			pcb := globals.ColaReady[0]
+			globals.ColaReady = globals.ColaReady[1:]
+			globals.MutexExec.Lock()
+			globals.ColaExec = append(globals.ColaExec, pcb)
+			globals.MutexExec.Unlock()
+			ejecutarProceso(pcb)
+			slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
+			globals.MutexReady.Unlock()
+			return
+		}
+		globals.MutexReady.Unlock()
+		time.Sleep(1000 * time.Millisecond) // Espera antes de volver a verificar la cola de READY
+	}
+}
+
+func SjfCortoPlazo() {
+}
+
+func SrtCortoPlazo() {
+}
+
+func CpuOcupadas() bool {
+	if len(globals.CPUsActivas) == 0 {
+		slog.Debug("No hay CPUs activas disponibles")
+		return false
+	}
+	for _, cpu := range globals.CPUsActivas {
+		if !cpu.Ocupado {
+			return true
+		}
+	}
+	return false
+}
+
+func ejecutarProceso(pcb globals.PCB) {
+	// Aquí se implementaría la lógica para ejecutar el proceso en la CPU
+	// Por ejemplo, se podría enviar una solicitud a la CPU para que comience a ejecutar el proceso
+	cpu := obtenerCpuLibre()
+	go CicloInstruccionCpu(pcb, cpu)
+}
+
+func obtenerCpuLibre() globals_structs.DatosCPU {
+	for _, cpu := range globals.CPUsActivas {
+		if !cpu.Ocupado {
+			cpu.Ocupado = true // Marcar la CPU como ocupada
+			return cpu
+		}
+	}
+	slog.Debug("No hay CPUs libres disponibles")
+	return globals_structs.DatosCPU{} // Retorna una CPU vacía si no hay CPUs libres
 }

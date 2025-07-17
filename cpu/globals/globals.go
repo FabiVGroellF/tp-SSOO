@@ -65,6 +65,7 @@ type ReadResponse struct {
 type EntradaCache struct {
 	Pagina     int
 	Contenido  []byte
+	DireccionFisica int // Dirección física en memoria
 	Usado      bool
 	Modificado bool
 	Valido     bool

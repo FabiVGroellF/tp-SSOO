@@ -20,6 +20,7 @@ type DatosCPU struct { //información que manda CPU a Kernel en el contacto inic
 	Id int `json:"id"`
 	Ip string `json:"ip_cpu"`
 	Puerto int `json:"port_cpu"`
+	Ocupado bool `json:"ocupado"` // Indica si la CPU está activa o no
 }
 
 type CicloInstruccionRequest struct {

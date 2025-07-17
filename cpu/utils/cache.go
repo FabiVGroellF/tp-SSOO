@@ -26,13 +26,14 @@ func LeerCache(dirLogica int, tamaño int) ([]byte, int) {
 	return nil, pagina // Return nil if no matching entry is found
 }
 
-func insertarPagina(pagina int, contenido []byte) {
+func InsertarPaginaACache(pagina int, contenido []byte, direccionFisica int) {
 	// Paso 1: ¿Hay lugar libre?
 	for i := range globals.Cache.Entradas {
 		if !globals.Cache.Entradas[i].Valido {
 			globals.Cache.Entradas[i] = globals.EntradaCache{
 				Pagina:     pagina,
 				Contenido:  contenido,
+                DireccionFisica: direccionFisica,
 				Usado:      true,
 				Modificado: false,
 				Valido:     true,
@@ -41,20 +42,20 @@ func insertarPagina(pagina int, contenido []byte) {
 		}
 	}
 
-	// Paso 2: Está llena → buscar víctima
-	// Si no hay lugar, delegar al algoritmo configurado
-	switch globals.CpuConfig.Cache_replace {
-	case "CLOCK":
-		reemplazoCLOCK(pagina, contenido)
-	case "CLOCK-M":
-		reemplazoCLOCKM(pagina, contenido)
-	default:
-		slog.Error(fmt.Sprintf("Algoritmo de reemplazo desconocido: %s", globals.CpuConfig.Cache_replace))
-	}
+    // Paso 2: Está llena → buscar víctima
+    // Si no hay lugar, delegar al algoritmo configurado
+    switch globals.CpuConfig.Cache_replace {
+    case "CLOCK":
+        reemplazoCLOCK(pagina, contenido, direccionFisica) 
+    case "CLOCK-M":
+        reemplazoCLOCKM(pagina, contenido, direccionFisica)
+    default:
+        slog.Error(fmt.Sprintf("Algoritmo de reemplazo desconocido: %s", globals.CpuConfig.Cache_replace))
+    }
 	
 }
 
-func reemplazoCLOCK(pagina int, contenido []byte) {
+func reemplazoCLOCK(pagina int, contenido []byte, direccionFisica int) {
 	for {
         // Avanzar el puntero de forma circular
         globals.Cache.Puntero = (globals.Cache.Puntero + 1) % len(globals.Cache.Entradas)
@@ -62,9 +63,11 @@ func reemplazoCLOCK(pagina int, contenido []byte) {
         // Si la entrada actual no ha sido usada, la reemplazamos
         if !globals.Cache.Entradas[globals.Cache.Puntero].Usado {
             // Reemplazar la entrada
+            // TODO actualizar si la página ha sido modificada
             globals.Cache.Entradas[globals.Cache.Puntero] = globals.EntradaCache{
                 Pagina:     pagina,
                 Contenido:  contenido,
+                DireccionFisica: direccionFisica,
                 Usado:      true,
                 Modificado: false,
                 Valido:     true,
@@ -77,7 +80,7 @@ func reemplazoCLOCK(pagina int, contenido []byte) {
     }
 }
 
-func reemplazoCLOCKM(pagina int, contenido []byte) {
+func reemplazoCLOCKM(pagina int, contenido []byte, direccionFisica int) {
     // Primera vuelta: buscar (usado=0, modificado=0)
     for i := 0; i < len(globals.Cache.Entradas); i++ {
         globals.Cache.Puntero = (globals.Cache.Puntero + 1) % len(globals.Cache.Entradas)
@@ -88,6 +91,7 @@ func reemplazoCLOCKM(pagina int, contenido []byte) {
             globals.Cache.Entradas[globals.Cache.Puntero] = globals.EntradaCache{
                 Pagina:     pagina,
                 Contenido:  contenido,
+                DireccionFisica: direccionFisica,
                 Usado:      true,
                 Modificado: false,
                 Valido:     true,
@@ -107,9 +111,11 @@ func reemplazoCLOCKM(pagina int, contenido []byte) {
                 "pagina", globals.Cache.Entradas[globals.Cache.Puntero].Pagina)
             
             // Reemplazar la entrada
+            // TODO actualizar si la página ha sido modificada
             globals.Cache.Entradas[globals.Cache.Puntero] = globals.EntradaCache{
                 Pagina:     pagina,
                 Contenido:  contenido,
+                DireccionFisica: direccionFisica,
                 Usado:      true,
                 Modificado: false,
                 Valido:     true,
@@ -123,5 +129,5 @@ func reemplazoCLOCKM(pagina int, contenido []byte) {
     
     // Si llegamos aquí, no encontramos entradas no usadas
     // Volvemos a recorrer ahora que hemos reseteado los bits de uso
-    reemplazoCLOCKM(pagina, contenido)
+    reemplazoCLOCKM(pagina, contenido, direccionFisica)
 }

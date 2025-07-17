@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"fmt"
 
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/endpoints"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/scheduler"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
@@ -26,16 +27,16 @@ func main() {
 	//utils.CargarCodigo(globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem)
 	
 	// Inicio de Planificadores
-	IniciarPlanificadores(os.Args)
+	go IniciarPlanificadores(os.Args)
 
 	// Configuracion de servidor HTTP para recibir notificaciones de IO y CPU
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
-	mux.HandleFunc("POST /registrarIO", utils.RegistrarIO)
-	mux.HandleFunc("POST /conectarCPU", utils.ConectarCPU)
-	mux.HandleFunc("POST /syscalls", utils.Syscalls)
-	mux.HandleFunc("POST /finalizar_io", utils.FinalizarIO)
-	mux.HandleFunc("POST /trabajo_io_finalizado", utils.TrabajoIOFinalizado)
+	mux.HandleFunc("POST /registrarIO", endpoints.RegistrarIO)
+	mux.HandleFunc("POST /conectarCPU", endpoints.ConectarCPU)
+	mux.HandleFunc("POST /syscalls", endpoints.Syscalls)
+	mux.HandleFunc("POST /finalizar_io", endpoints.FinalizarIO)
+	mux.HandleFunc("POST /trabajo_io_finalizado", endpoints.TrabajoIOFinalizado)
 
 	err := http.ListenAndServe(":" + puerto_kernel, mux)
 	if err != nil {
@@ -46,6 +47,7 @@ func main() {
 
 func IniciarPlanificadores(args []string) {
 	// Agregar el nuevo proceso a la lista de procesos activos
+
 	tamanio, err := strconv.Atoi(args[2])
 	utils.CrearPCB(args[1], tamanio)
 	if err != nil {
@@ -56,9 +58,11 @@ func IniciarPlanificadores(args []string) {
 		slog.Error("El tamaño del proceso debe ser mayor o igual a 0")
 		os.Exit(1)
 	}
-	fmt.Println("Presione ENTER para iniciar los planificadores...")
-    fmt.Scanln()
+	// fmt.Println("Presione ENTER para iniciar los planificadores...")
+    // fmt.Scanln()
 	go scheduler.PlanificadorLargoPlazo()
 	go scheduler.PlanificadorCortoPlazo()
 	go scheduler.PlanificadorMedianoPlazo()
+	
+	
 }

@@ -45,11 +45,14 @@ var ColaBlocked []PCB
 var ColaSuspReady []PCB
 var ColaSuspBlocked []PCB
 
-// Locks para sincronizacion
+// Mutex para sincronizacion
 var MutexNew sync.Mutex
 var MutexReady sync.Mutex
 var MutexExec sync.Mutex
 var MutexBlocked sync.Mutex
+
+// Semaforos para sincronizacion
+var CanalColaNew = make(chan int, 10)
 
 // Lista de procesos activos, contiene solo PID de los procesos
 var ProcesosActivos []PCB

@@ -50,6 +50,7 @@ func (r ReadHandler) Ejecutar(pc int, pid int, nombre string, args []string) (in
 			return pc, fmt.Errorf("error al decodificar la respuesta de lectura")
 		}
 		// TODO Añadir a la cache
+		//utils.InsertarPaginaACache(resp.PID, resp.Datos, direccion)
 		slog.Info(fmt.Sprintf("PID: %d - Acción: Leer - Dirección Física: %s - Valor: %s", pid, args[2], resp.Datos))
 		return pc + 1, nil
 	}
@@ -109,7 +110,7 @@ func (io IOHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int
     }
 
 
-	url := fmt.Sprintf("http://%s:%d/conectarCPU", globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker)
+	url := fmt.Sprintf("http://%s:%d/syscalls", globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker)
     response := utils_globales.EnviarPostRequest(url, body)
 	defer response.Body.Close()
 

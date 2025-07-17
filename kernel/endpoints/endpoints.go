@@ -1,4 +1,4 @@
-package utils
+package endpoints
 
 import (
 	"encoding/json"
@@ -8,6 +8,8 @@ import (
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
@@ -40,7 +42,7 @@ func ConectarCPU(w http.ResponseWriter, request *http.Request){
 		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
 		return
 	}
-	if cpuExiste(datosCPU.Id) {
+	if utils.CpuExiste(datosCPU.Id) {
 		http.Error(w, "La CPU ya está registrada", http.StatusConflict)
 		return
 	}
@@ -63,7 +65,6 @@ func ConectarCPU(w http.ResponseWriter, request *http.Request){
     //     return 
     // }
     // defer resp.Body.Close()
-	go CicloInstruccionCpu(1, 0, datosCPU)
 
 	log.Printf("Datos CPU recibidos: ID: %d, IP: %s, Puerto: %d", datosCPU.Id, datosCPU.Ip, datosCPU.Puerto)
 	w.WriteHeader(http.StatusCreated)
@@ -82,6 +83,21 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 	}
 
 	log.Printf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.NombreSyscall, syscallRequest.Argumentos)
+
+	// switch syscallRequest.NombreSyscall {
+	// case "INIC_PROC":
+	// 	syscalls.INIT_PROC()
+	// case "IO":
+	// 	syscalls.IO(syscallRequest.PID, syscallRequest.Argumentos)
+	// case "EXIT":
+	// 	syscalls.EXIT(syscallRequest.PID)
+	// case "DUMP_MEMORY":
+	// 	syscalls.Dump_memory()
+	// default:
+	// 	http.Error(w, "Syscall no reconocida", http.StatusBadRequest)
+	// 	return
+	// }
+	
 }
 
 func FinalizarIO(w http.ResponseWriter, request *http.Request) {
@@ -96,9 +112,9 @@ func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 	pid := globals.ProcesosUsandoIO[datosIO.Nombre]
 	if pid != 0 {
 		log.Printf("El proceso %d está usando el IO %s, cambiando a EXIT", pid, datosIO.Nombre)
-		cambiarProcesoAExit(pid)
+		utils.CambiarProcesoAExit(pid)
 	}
-	desactivarIO(datosIO)
+	utils.DesactivarIO(datosIO)
 
 	log.Printf("Finalizando IO: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
 	w.WriteHeader(http.StatusOK)
@@ -116,7 +132,7 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 
 	if globals.ProcesosEsperandoIO[trabajoIO.NombreIO] != nil {
 		ProcesoSiguiente := globals.ProcesosEsperandoIO[trabajoIO.NombreIO][0]
-		io, encontrada := BuscarIo(trabajoIO.NombreIO)
+		io, encontrada := utils.BuscarIo(trabajoIO.NombreIO)
 		if encontrada {
 			url := fmt.Sprintf("http://%s:%d/iniciar_io", io.Ip, io.Puerto)
 			body, err := json.Marshal(globals_structs.TrabajoIO{
@@ -131,7 +147,7 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 
 			globals.ProcesosEsperandoIO[trabajoIO.NombreIO] = globals.ProcesosEsperandoIO[trabajoIO.NombreIO][1:]
 		} else {
-			cambiarProcesoAExit(ProcesoSiguiente.PID)
+			utils.CambiarProcesoAExit(ProcesoSiguiente.PID)
 		}
 	}
 
