@@ -100,6 +100,7 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 	
 }
 
+//Este endpoint es el de que la io termina por una interrupcion o un kill
 func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 	// Leer el cuerpo de la solicitud
 	decoder := json.NewDecoder(request.Body)
@@ -112,7 +113,7 @@ func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 	pid := globals.ProcesosUsandoIO[datosIO.Nombre]
 	if pid != 0 {
 		log.Printf("El proceso %d está usando el IO %s, cambiando a EXIT", pid, datosIO.Nombre)
-		utils.CambiarProcesoAExit(pid)
+		utils.CambiarProcesoBlockedAExit(pid) 
 	}
 	utils.DesactivarIO(datosIO)
 
@@ -147,7 +148,7 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 
 			globals.ProcesosEsperandoIO[trabajoIO.NombreIO] = globals.ProcesosEsperandoIO[trabajoIO.NombreIO][1:]
 		} else {
-			utils.CambiarProcesoAExit(ProcesoSiguiente.PID)
+			utils.CambiarProcesoBlockedAExit(ProcesoSiguiente.PID)
 		}
 	}
 

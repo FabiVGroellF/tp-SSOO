@@ -2,7 +2,6 @@ package globals
 
 import (
 	"sync"
-	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 )
@@ -27,12 +26,13 @@ type PCB struct {
 	PID int            `json:"pid"`
 	PC  int            `json:"pc"`
 	ME  map[string]int `json:"me"`
-	MT  map[string]time.Duration `json:"mt"`
+	MT  map[string]int64 `json:"mt"`
 	CODE string		 `json:"code"` // PATH de Archivo de pseudocodigo
 	TAMANIO int		 `json:"size"` // TAMAÑO de proceso
 }
 
 var PID int = 0 // PID inicial
+var EstadoActualTimestamps = make(map[int]map[string]int64)
 
 // Lista de estados de un proceso
 var ListaDeEstados = [7]string{"NEW", "READY", "EXEC", "BLOCKED", "SUSP. READY", "SUSP. BLOCKED", "EXIT"}

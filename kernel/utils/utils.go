@@ -25,11 +25,15 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 	pcb := globals.PCB{
 		PID: globals.PID,
 		PC: 0,
-		ME: map[string]int{"NEW": 1, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},  // TODO: Ver como incrementar las claves
-		MT: map[string]time.Duration{"NEW": 0, "READY": 0, "EXEC": 0, "BLOCKED": 0, "EXIT": 0},
+		ME: map[string]int{"NEW": 1, "READY": 0, "EXEC": 0, "BLOCKED": 0, "SUSP.BLOCKED": 0, "SUSP.READY":0},  // TODO: Ver como incrementar las claves
+		MT: map[string]int64{"NEW": 0, "READY": 0, "EXEC": 0, "BLOCKED": 0, "SUSP.BLOCKED": 0, "SUSP.READY":0},
 		CODE: path,
 		TAMANIO: tamanio,  
 	}
+	// Inicializar el registro de timestamp para este proceso
+    globals.EstadoActualTimestamps[pcb.PID] = make(map[string]int64)
+    globals.EstadoActualTimestamps[pcb.PID]["NEW"] = time.Now().UnixMilli()
+
 	globals.Procesos[pcb.PID] = pcb
 	globals.ColaNew = append(globals.ColaNew, pcb)
 	globals.CanalColaNew <- 1 // Notifica que hay un nuevo proceso en la cola de NEW
@@ -42,7 +46,6 @@ func InicializarProceso(pcb globals.PCB) {
 	MemoriaLibre := preguntarMemoria(pcb)
 
 	if MemoriaLibre {
-		cambiarAReady(pcb)
 		CargarCodigo(pcb)
 	}
 	
@@ -58,14 +61,6 @@ func preguntarMemoria(pcb globals.PCB) bool{
 		preguntarMemoria(pcb) 
 	}
 	return true 
-}
-
-func cambiarAReady(pcb globals.PCB) {
-	// Cambiar el estado del proceso a READY
-	pcb.ME["READY"] += 1
-
-	// Agregar el proceso a la cola de READY
-	globals.ColaReady = append(globals.ColaReady, pcb)
 }
 
 func CpuExiste(id int) bool {
@@ -199,7 +194,7 @@ func DesactivarIO(datosIo globals_structs.DatosIO) {
 	for globals.ProcesosEsperandoIO[datosIo.Nombre] != nil {
 		trabajo := globals.ProcesosEsperandoIO[datosIo.Nombre][0]
 		globals.ProcesosEsperandoIO[datosIo.Nombre] = globals.ProcesosEsperandoIO[datosIo.Nombre][1:]
-		CambiarProcesoAExit(trabajo.PID)
+		CambiarProcesoBlockedAExit(trabajo.PID)
 		log.Printf("Proceso %d cambiado a EXIT por desactivación de IO %s", trabajo.PID, datosIo.Nombre)
 	}
 
@@ -215,21 +210,19 @@ func BuscarIo(nombre string) (globals_structs.DatosIO, bool) {
 	return globals_structs.DatosIO{}, false
 }
 
-func CambiarProcesoAExit(pid int) {
+func CambiarProcesoBlockedAExit(pid int) {
 	// Cambiar el estado del proceso a EXIT
-	pcb := globals.Procesos[pid]
-	pcb.ME["EXIT"] += 1
-	globals.Procesos[pid] = pcb
-
-	// Eliminar el proceso de la cola de READY
+	RegistrarCambioEstado(pid, "BLOCKED", "EXIT")
+	// TODO VERIFICAR SI BLOCKED O SUPENDIDO
+	// Eliminar el proceso de la cola de BLOCKED
 	for i, p := range globals.ColaBlocked {
 		if p.PID == pid {
 			globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
 			break
 		}
 	}
-
-	log.Printf("Proceso %d cambiado a EXIT", pid)
+	
+	slog.Debug(fmt.Sprintf("Proceso %d cambiado a EXIT", pid))
 }
 
 func FifoLargoPlazo(){
@@ -278,6 +271,9 @@ func PmcpLargoPlazo(){
 func cambiarNewAReady(){
 	pcb := globals.ColaNew[0]
 	globals.ColaNew = globals.ColaNew[1:]
+
+	pcb = RegistrarCambioEstado(pcb.PID, "NEW", "READY")
+
 	globals.MutexReady.Lock()
 	globals.ColaReady = append(globals.ColaReady, pcb)
 	globals.MutexReady.Unlock()
@@ -326,6 +322,8 @@ func CpuOcupadas() bool {
 func ejecutarProceso(pcb globals.PCB) {
 	// Aquí se implementaría la lógica para ejecutar el proceso en la CPU
 	// Por ejemplo, se podría enviar una solicitud a la CPU para que comience a ejecutar el proceso
+	pcb = RegistrarCambioEstado(pcb.PID, "READY", "EXEC")
+	
 	cpu := obtenerCpuLibre()
 	go CicloInstruccionCpu(pcb, cpu)
 }
@@ -339,4 +337,31 @@ func obtenerCpuLibre() globals_structs.DatosCPU {
 	}
 	slog.Debug("No hay CPUs libres disponibles")
 	return globals_structs.DatosCPU{} // Retorna una CPU vacía si no hay CPUs libres
+}
+
+// RegistrarCambioEstado actualiza las métricas de tiempo cuando un proceso cambia de estado
+func RegistrarCambioEstado(pid int, estadoAnterior, nuevoEstado string) globals.PCB {
+    pcb := globals.Procesos[pid]
+    ahora := time.Now().UnixMilli()
+    
+    // Si existe un timestamp para el estado anterior, calculamos el tiempo transcurrido
+    if timestamp, ok := globals.EstadoActualTimestamps[pid][estadoAnterior]; ok {
+        tiempoTranscurrido := ahora - timestamp
+        // Sumamos el tiempo transcurrido a la métrica acumulada
+        pcb.MT[estadoAnterior] += tiempoTranscurrido
+        // Actualizamos el PCB en el mapa global
+        globals.Procesos[pid] = pcb
+    }
+    
+    // Registrar el timestamp de entrada al nuevo estado
+    globals.EstadoActualTimestamps[pid][nuevoEstado] = ahora
+    
+    // Incrementar contador del nuevo estado
+    pcb.ME[nuevoEstado]++
+    globals.Procesos[pid] = pcb
+    
+    slog.Debug(fmt.Sprintf("Proceso %d cambió de %s a %s. Tiempo en %s: %d ms", 
+        pid, estadoAnterior, nuevoEstado, estadoAnterior, pcb.MT[estadoAnterior]))
+
+	return pcb
 }
