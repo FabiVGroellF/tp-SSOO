@@ -172,3 +172,18 @@ func consultarMarcoAMemoria(entradas []int, pid int) int {
 
 	return response.Marco
 }
+
+func LimpiarTLB() error {
+	for i := range globals.Mmu.TLB {
+		globals.Mmu.TLB[i] = globals.TLBEntry{
+			Pagina:       0,
+			Marco:        0,
+			UltimoUso:    0,
+			OrdenLlegada: 0,
+			Valido:       false,
+		}
+	}
+	globals.Mmu.OrdenActual = 0
+	slog.Info("TLB limpiada exitosamente")
+	return nil
+}

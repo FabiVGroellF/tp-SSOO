@@ -53,7 +53,24 @@ func CicloInstruccion(w http.ResponseWriter, request *http.Request) {
 
 func DesalojarCPU(w http.ResponseWriter, request *http.Request) {
 	// Esta función se encarga de desalojar la CPU
-	// TODO Implementación pendiente
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Desalojo de CPU no implementado"))
+	// Limpiar la cache
+    if err := LimpiarCache(); err != nil {
+        http.Error(w, "Error al limpiar cache: "+err.Error(), http.StatusInternalServerError)
+        return
+    }
+    
+    // Limpiar la TLB
+    if err := LimpiarTLB(); err != nil {
+        http.Error(w, "Error al limpiar TLB: "+err.Error(), http.StatusInternalServerError)
+        return
+    }
+    
+    // Respuesta exitosa
+    respuesta := map[string]string{
+        "estado": "OK",
+        "mensaje": "CPU desalojada correctamente: cache y TLB limpiadas",
+    }
+    
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(respuesta)
 }

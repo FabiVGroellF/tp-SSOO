@@ -1,12 +1,15 @@
 package utils
 
 import (
+	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
 func EstaEnCache(pagina int) int {
@@ -69,6 +72,7 @@ func InsertarPaginaACache(dirLogicaSTR string, contenido []byte, direccionFisica
 	for i := range globals.Cache.Entradas {
 		if !globals.Cache.Entradas[i].Valido {
 			globals.Cache.Entradas[i] = globals.EntradaCache{
+                Pid: pid, // Asignar el PID correspondiente
 				Pagina:     pagina,
 				Contenido:  contenido,
                 DireccionFisica: direccionFisica,
@@ -103,7 +107,11 @@ func reemplazoCLOCK(pagina int, contenido []byte, direccionFisica int, pid int) 
         if !globals.Cache.Entradas[globals.Cache.Puntero].Usado {
             // Reemplazar la entrada
             // TODO actualizar si la página ha sido modificada
+            if globals.Cache.Entradas[globals.Cache.Puntero].Modificado {
+                ActualizarPaginasModificadas(globals.Cache.Entradas[globals.Cache.Puntero])
+            }
             globals.Cache.Entradas[globals.Cache.Puntero] = globals.EntradaCache{
+                Pid: pid, // Asignar el PID correspondiente
                 Pagina:     pagina,
                 Contenido:  contenido,
                 DireccionFisica: direccionFisica,
@@ -129,6 +137,7 @@ func reemplazoCLOCKM(pagina int, contenido []byte, direccionFisica int, pid int)
            !globals.Cache.Entradas[globals.Cache.Puntero].Modificado {
             // Encontramos candidato ideal: no usado y no modificado
             globals.Cache.Entradas[globals.Cache.Puntero] = globals.EntradaCache{
+                Pid: pid, // Asignar el PID correspondiente
                 Pagina:     pagina,
                 Contenido:  contenido,
                 DireccionFisica: direccionFisica,
@@ -152,8 +161,9 @@ func reemplazoCLOCKM(pagina int, contenido []byte, direccionFisica int, pid int)
                 "pagina", globals.Cache.Entradas[globals.Cache.Puntero].Pagina)
             
             // Reemplazar la entrada
-            // TODO actualizar si la página ha sido modificada
+            ActualizarPaginasModificadas(globals.Cache.Entradas[globals.Cache.Puntero])
             globals.Cache.Entradas[globals.Cache.Puntero] = globals.EntradaCache{
+                Pid: pid, // Asignar el PID correspondiente
                 Pagina:     pagina,
                 Contenido:  contenido,
                 DireccionFisica: direccionFisica,
@@ -172,4 +182,44 @@ func reemplazoCLOCKM(pagina int, contenido []byte, direccionFisica int, pid int)
     // Si llegamos aquí, no encontramos entradas no usadas
     // Volvemos a recorrer ahora que hemos reseteado los bits de uso
     reemplazoCLOCKM(pagina, contenido, direccionFisica, pid)
+}
+
+func ActualizarPaginasModificadas(entradaCache globals.EntradaCache) {
+    // actualizar Memoria con las páginas modificadas de la caché
+    if entradaCache.Modificado {
+        url := fmt.Sprintf("http://%s:%d/escribir", globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem)
+        writeRequest := globals.WriteRequest{
+            PID:      entradaCache.Pid, // Asignar el PID correspondiente
+            Direccion: entradaCache.DireccionFisica,
+            Datos:    string(entradaCache.Contenido),
+        }
+        body, err := json.Marshal(writeRequest)
+        if err != nil {
+            slog.Error(fmt.Sprintf("Error al codificar la solicitud de escritura: %v", err))
+            return
+        }
+        response := utils_globales.EnviarPostRequest(url, body)
+        if response.StatusCode != http.StatusOK {
+            slog.Error(fmt.Sprintf("Error al escribir en memoria: %s", response.Status))
+        } else {
+            frame := entradaCache.DireccionFisica / globals.Mmu.PageSize
+            slog.Info(fmt.Sprintf("PID: %d - Memory Update - Página: %d - Frame: %d", entradaCache.Pid, entradaCache.Pagina, frame))
+        }
+    }
+}
+
+func LimpiarCache() error{
+    for i := range globals.Cache.Entradas {
+        globals.Cache.Entradas[i] = globals.EntradaCache{
+            Pagina:     -1,
+            Contenido:  nil,
+            DireccionFisica: -1,
+            Usado:      false,
+            Modificado: false,
+            Valido:     false,
+        }
+    }
+    globals.Cache.Puntero = 0
+    slog.Debug("Cache limpiada exitosamente")
+    return nil
 }

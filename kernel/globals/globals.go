@@ -50,9 +50,11 @@ var MutexNew sync.Mutex
 var MutexReady sync.Mutex
 var MutexExec sync.Mutex
 var MutexBlocked sync.Mutex
+var MutexCPUsControl sync.Mutex
 
 // Semaforos para sincronizacion
 var CanalColaNew = make(chan int, 10)
+var CanalesCPUsControl = make(map[int]*CPUControl)
 
 // Lista de procesos activos, contiene solo PID de los procesos
 var ProcesosActivos []PCB
@@ -78,3 +80,9 @@ type PseudocodigoRequest struct {
     PID          int           `json:"pid"`
     NombreProceso string `json:"nombre_proceso"`
 }
+
+type CPUControl struct {
+    StopChan chan bool
+}
+
+

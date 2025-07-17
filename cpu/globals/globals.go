@@ -63,6 +63,7 @@ type ReadResponse struct {
 }
 
 type EntradaCache struct {
+	Pid int // PID del proceso
 	Pagina     int
 	Contenido  []byte
 	DireccionFisica int // Dirección física en memoria

@@ -321,6 +321,10 @@ func RegistrarCambioEstado(pid int, estadoAnterior, nuevoEstado string) globals.
         // Actualizamos el PCB en el mapa global
         globals.Procesos[pid] = pcb
     }
+
+	if nuevoEstado == "EXIT" {
+		return pcb
+	}
     
     // Registrar el timestamp de entrada al nuevo estado
     globals.EstadoActualTimestamps[pid][nuevoEstado] = ahora
