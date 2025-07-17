@@ -49,23 +49,6 @@ func ConectarCPU(w http.ResponseWriter, request *http.Request){
 
 	globals.CPUsActivas = append(globals.CPUsActivas, datosCPU)
 
-	// ESTE CODIGO COMENTADO ES PARA PROBAR EL CICLO DE INSTRUCCION
-
-	// env := globals_structs.CicloInstruccionRequest{
-	// 	PID: 1, // TODO: Cambiar por el PID del proceso que se va a ejecutar
-	// 	PC:  3, // TODO: Cambiar por el PC del proceso que se va a ejecutar
-	// }
-
-	// jsonData, err:= json.Marshal(env)
-	
-	// url := fmt.Sprintf("http://%s:%v/ciclo_instruccion", datosCPU.Ip, datosCPU.Puerto)
-	// resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
-	// if err != nil {
-	// 	fmt.Println("error haciendo POST a memoria: %w", err)
-    //     return 
-    // }
-    // defer resp.Body.Close()
-
 	log.Printf("Datos CPU recibidos: ID: %d, IP: %s, Puerto: %d", datosCPU.Id, datosCPU.Ip, datosCPU.Puerto)
 	w.WriteHeader(http.StatusCreated)
 	w.Write([]byte("CPU registrada correctamente"))

@@ -66,8 +66,14 @@ func CargarPseudocodigo(w http.ResponseWriter, r *http.Request) {
         return
     }
 
+	instrucciones, nil := parsearArchivoPseudocodigo(req.NombreProceso)
+	if nil != nil {
+		http.Error(w, "Error al parsear el archivo de pseudocódigo", http.StatusInternalServerError)
+		return
+	}
+
     // Guardar instrucciones en la tabla
-	globals.PseudocodeTable[req.PID] = req.Instrucciones
+	globals.PseudocodeTable[req.PID] = instrucciones
 
     w.WriteHeader(http.StatusCreated)
 }

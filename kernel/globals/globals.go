@@ -76,5 +76,5 @@ var CanalProcesoFinalizado chan bool // Canal para notificar a los procesos que 
 
 type PseudocodigoRequest struct {
     PID          int           `json:"pid"`
-    Instrucciones []globals_structs.Instrucciones `json:"instrucciones"`
+    NombreProceso string `json:"nombre_proceso"`
 }

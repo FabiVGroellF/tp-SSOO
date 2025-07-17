@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -10,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"sort"
-	"strings"
 	"time"
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
@@ -76,15 +74,15 @@ func CpuExiste(id int) bool {
 func CargarCodigo(pcb globals.PCB) {
 
 	// CODIGO PARA CARGAR EL PSEUDOCODIGO DESDE UN ARCHIVO A MEMORIA
-	instrucciones, err := parsearArchivoPseudocodigo(pcb.CODE)
-    if err != nil {
-		log.Printf("Error al parsear el archivo de pseudocódigo: %v", err)
-		fmt.Println("error al leer el archivo")
-		return 
-    }
+	// instrucciones, err := parsearArchivoPseudocodigo(pcb.CODE)
+    // if err != nil {
+	// 	log.Printf("Error al parsear el archivo de pseudocódigo: %v", err)
+	// 	fmt.Println("error al leer el archivo")
+	// 	return 
+    // }
 	payload := globals.PseudocodigoRequest{
         PID:           pcb.PID,
-        Instrucciones: instrucciones,
+        NombreProceso: pcb.CODE,
     }
 
     jsonData, err := json.Marshal(payload)
@@ -106,37 +104,6 @@ func CargarCodigo(pcb globals.PCB) {
     }
 
     fmt.Println("Pseudocódigo enviado correctamente a Memoria")
-}
-
-func parsearArchivoPseudocodigo(filePath string) ([]globals_structs.Instrucciones, error) {
-    var instrucciones []globals_structs.Instrucciones
-
-    file, err := os.Open(filePath)
-    if err != nil {
-        return nil, fmt.Errorf("no se pudo abrir el archivo: %w", err)
-    }
-    defer file.Close()
-
-    scanner := bufio.NewScanner(file)
-    for scanner.Scan() {
-        linea := strings.TrimSpace(scanner.Text())
-        if linea == "" {
-            continue // ignorar líneas vacías
-        }
-
-        partes := strings.Fields(linea)
-        instruccion := globals_structs.Instrucciones{
-            Operacion:  partes[0],
-            Argumentos: partes[1:],
-        }
-        instrucciones = append(instrucciones, instruccion)
-    }
-
-    if err := scanner.Err(); err != nil {
-        return nil, fmt.Errorf("error leyendo el archivo: %w", err)
-    }
-
-    return instrucciones, nil
 }
 
 

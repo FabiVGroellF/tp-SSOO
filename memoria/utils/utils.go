@@ -1,12 +1,16 @@
 package utils
 
 import (
+	"bufio"
 	"fmt"
 	"log"
 	"log/slog"
+	"os"
 	"strconv"
+	"strings"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
 )
 
@@ -130,4 +134,37 @@ func resolverMarco(pid int, entradas []int) int {
 
 	log.Fatal("No se llegó a un marco válido")
 	return -1
+}
+
+func parsearArchivoPseudocodigo(name string) ([]globals_structs.Instrucciones, error) {
+    var instrucciones []globals_structs.Instrucciones
+
+    filepath := globals.MemoriaConfig.Script_path + name
+
+    file, err := os.Open(filepath)
+    if err != nil {
+        return nil, fmt.Errorf("no se pudo abrir el archivo: %w", err)
+    }
+    defer file.Close()
+
+    scanner := bufio.NewScanner(file)
+    for scanner.Scan() {
+        linea := strings.TrimSpace(scanner.Text())
+        if linea == "" {
+            continue // ignorar líneas vacías
+        }
+
+        partes := strings.Fields(linea)
+        instruccion := globals_structs.Instrucciones{
+            Operacion:  partes[0],
+            Argumentos: partes[1:],
+        }
+        instrucciones = append(instrucciones, instruccion)
+    }
+
+    if err := scanner.Err(); err != nil {
+        return nil, fmt.Errorf("error leyendo el archivo: %w", err)
+    }
+
+    return instrucciones, nil
 }

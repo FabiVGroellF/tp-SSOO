@@ -14,7 +14,7 @@ type Config struct {
 	Swap_delay int    `json:"swap_delay"`
 	Log_level string `json:"log_level"`
 	Dump_path string `json:"dump_path"`
-	Script_path string `json:"script_path"`
+	Script_path string `json:"scripts_path"`
 }
 
 type Metrics struct {
@@ -38,7 +38,7 @@ var MemoriaLibre bool = true
 
 type PseudocodigoRequest struct {
     PID          int           `json:"pid"`
-    Instrucciones []globals_structs.Instrucciones `json:"instrucciones"`
+    NombreProceso string `json:"nombre_proceso"`
 }
 
 var PseudocodeTable = make(map[int][]globals_structs.Instrucciones)
