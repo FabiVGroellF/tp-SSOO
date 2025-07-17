@@ -142,6 +142,8 @@ func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU) {
         // Update PC with the new value
         if nuevoPC, ok := respData["nuevo_pc"].(float64); ok {
             pcb.PC = int(nuevoPC)
+			// Update the PCB in the global map
+			globals.Procesos[pcb.PID] = pcb
             slog.Debug(fmt.Sprintf("Ciclo de instrucción ejecutado correctamente, nuevo PC: %d\n", pcb.PC))
         } else {
             slog.Error("Error: No se pudo obtener el nuevo PC de la respuesta")

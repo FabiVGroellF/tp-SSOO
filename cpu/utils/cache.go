@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
 )
@@ -18,6 +19,7 @@ func EstaEnCache(pagina int) int {
 }
 
 func LeerCache(dirLogicaSTR string, tamaño int) ([]byte, int, int) {
+    time.Sleep(time.Duration(globals.CpuConfig.Cache_delay) * time.Millisecond)
     dirLogica, err := strconv.Atoi(dirLogicaSTR)
     if err != nil {
         slog.Error(fmt.Sprintf("Error al convertir la dirección lógica a entero: %v", err))
@@ -36,6 +38,7 @@ func LeerCache(dirLogicaSTR string, tamaño int) ([]byte, int, int) {
 }
 
 func EscribirCache(dirLogicaSTR string, datos string) int {
+    time.Sleep(time.Duration(globals.CpuConfig.Cache_delay) * time.Millisecond)
     dirLogica, err := strconv.Atoi(dirLogicaSTR)
     if err != nil {
         slog.Error(fmt.Sprintf("Error al convertir la dirección lógica a entero: %v", err))
@@ -55,6 +58,7 @@ func EscribirCache(dirLogicaSTR string, datos string) int {
    
 func InsertarPaginaACache(dirLogicaSTR string, contenido []byte, direccionFisica int, pid int) {
 	// Paso 1: ¿Hay lugar libre?
+    time.Sleep(time.Duration(globals.CpuConfig.Cache_delay) * time.Millisecond)
     dirLogica, err := strconv.Atoi(dirLogicaSTR)
     if err != nil {
         slog.Error(fmt.Sprintf("Error al convertir la dirección lógica a entero: %v", err))

@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
-	"time"
+	//"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
@@ -102,7 +102,6 @@ func execute(handler globals.OperacionHandler, instr globals_structs.Instruccion
 	if err != nil {
 		return 0, fmt.Errorf("error al ejecutar la instrucción: %v", err)
 	}
-	time.Sleep(time.Millisecond * 2000)
 	return nuevoPC, nil
 }
 
