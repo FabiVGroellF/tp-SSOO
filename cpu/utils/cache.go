@@ -3,6 +3,7 @@ package utils
 import (
 	"fmt"
 	"log/slog"
+	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/cpu/globals"
 )
@@ -16,18 +17,51 @@ func EstaEnCache(pagina int) int {
 	return 0
 }
 
-func LeerCache(dirLogica int, tamaño int) ([]byte, int) {
+func LeerCache(dirLogicaSTR string, tamaño int) ([]byte, int, int) {
+    dirLogica, err := strconv.Atoi(dirLogicaSTR)
+    if err != nil {
+        slog.Error(fmt.Sprintf("Error al convertir la dirección lógica a entero: %v", err))
+        return nil, -1, -1
+    }
 	pagina := CalcularNroPaginas(dirLogica)
 	for _, entry := range globals.Cache.Entradas {
 		if entry.Pagina == pagina && entry.Valido {
-			return entry.Contenido[:tamaño], pagina
+            if len(entry.Contenido) < tamaño {
+                return entry.Contenido, entry.DireccionFisica, pagina
+            }
+			return entry.Contenido[:tamaño], entry.DireccionFisica, pagina
 		}
 	}
-	return nil, pagina // Return nil if no matching entry is found
+	return nil, -1, pagina // Return nil if no matching entry is found
 }
 
-func InsertarPaginaACache(pagina int, contenido []byte, direccionFisica int) {
+func EscribirCache(dirLogicaSTR string, datos string) int {
+    dirLogica, err := strconv.Atoi(dirLogicaSTR)
+    if err != nil {
+        slog.Error(fmt.Sprintf("Error al convertir la dirección lógica a entero: %v", err))
+        return -1
+    }
+    pagina := CalcularNroPaginas(dirLogica)
+    for i, entry := range globals.Cache.Entradas {
+        if entry.Pagina == pagina && entry.Valido {
+            globals.Cache.Entradas[i].Contenido = []byte(datos)
+            globals.Cache.Entradas[i].Modificado = true
+            return globals.Cache.Entradas[i].DireccionFisica
+        }
+    }
+    slog.Error(fmt.Sprintf("No se encontró la página %d en la caché para escribir", pagina))
+    return -1 // Return -1 if the page is not found in the cache
+}
+   
+func InsertarPaginaACache(dirLogicaSTR string, contenido []byte, direccionFisica int, pid int) {
 	// Paso 1: ¿Hay lugar libre?
+    dirLogica, err := strconv.Atoi(dirLogicaSTR)
+    if err != nil {
+        slog.Error(fmt.Sprintf("Error al convertir la dirección lógica a entero: %v", err))
+        return
+    }
+    pagina := CalcularNroPaginas(dirLogica)
+
 	for i := range globals.Cache.Entradas {
 		if !globals.Cache.Entradas[i].Valido {
 			globals.Cache.Entradas[i] = globals.EntradaCache{
@@ -38,6 +72,7 @@ func InsertarPaginaACache(pagina int, contenido []byte, direccionFisica int) {
 				Modificado: false,
 				Valido:     true,
 			}
+            slog.Info(fmt.Sprintf("PID: %d - Cache Add - Pagina: %d", pid, pagina))
 			return
 		}
 	}
@@ -46,16 +81,16 @@ func InsertarPaginaACache(pagina int, contenido []byte, direccionFisica int) {
     // Si no hay lugar, delegar al algoritmo configurado
     switch globals.CpuConfig.Cache_replace {
     case "CLOCK":
-        reemplazoCLOCK(pagina, contenido, direccionFisica) 
+        reemplazoCLOCK(pagina, contenido, direccionFisica, pid) 
     case "CLOCK-M":
-        reemplazoCLOCKM(pagina, contenido, direccionFisica)
+        reemplazoCLOCKM(pagina, contenido, direccionFisica, pid)
     default:
         slog.Error(fmt.Sprintf("Algoritmo de reemplazo desconocido: %s", globals.CpuConfig.Cache_replace))
     }
 	
 }
 
-func reemplazoCLOCK(pagina int, contenido []byte, direccionFisica int) {
+func reemplazoCLOCK(pagina int, contenido []byte, direccionFisica int, pid int) {
 	for {
         // Avanzar el puntero de forma circular
         globals.Cache.Puntero = (globals.Cache.Puntero + 1) % len(globals.Cache.Entradas)
@@ -72,6 +107,7 @@ func reemplazoCLOCK(pagina int, contenido []byte, direccionFisica int) {
                 Modificado: false,
                 Valido:     true,
             }
+            slog.Info(fmt.Sprintf("PID: %d - Cache Add - Pagina: %d", pid, pagina))
             return
         } else {
             // Si la entrada ha sido usada, quitamos el bit de uso y seguimos buscando
@@ -80,7 +116,7 @@ func reemplazoCLOCK(pagina int, contenido []byte, direccionFisica int) {
     }
 }
 
-func reemplazoCLOCKM(pagina int, contenido []byte, direccionFisica int) {
+func reemplazoCLOCKM(pagina int, contenido []byte, direccionFisica int, pid int) {
     // Primera vuelta: buscar (usado=0, modificado=0)
     for i := 0; i < len(globals.Cache.Entradas); i++ {
         globals.Cache.Puntero = (globals.Cache.Puntero + 1) % len(globals.Cache.Entradas)
@@ -96,6 +132,7 @@ func reemplazoCLOCKM(pagina int, contenido []byte, direccionFisica int) {
                 Modificado: false,
                 Valido:     true,
             }
+            slog.Info(fmt.Sprintf("PID: %d - Cache Add - Pagina: %d", pid, pagina))
             return
         }
     }
@@ -120,6 +157,7 @@ func reemplazoCLOCKM(pagina int, contenido []byte, direccionFisica int) {
                 Modificado: false,
                 Valido:     true,
             }
+            slog.Info(fmt.Sprintf("PID: %d - Cache Add - Pagina: %d", pid, pagina))
             return
         } else if globals.Cache.Entradas[globals.Cache.Puntero].Usado {
             // Reset del bit de uso para preparar una tercera vuelta si fuera necesaria
@@ -129,5 +167,5 @@ func reemplazoCLOCKM(pagina int, contenido []byte, direccionFisica int) {
     
     // Si llegamos aquí, no encontramos entradas no usadas
     // Volvemos a recorrer ahora que hemos reseteado los bits de uso
-    reemplazoCLOCKM(pagina, contenido, direccionFisica)
+    reemplazoCLOCKM(pagina, contenido, direccionFisica, pid)
 }

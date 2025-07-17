@@ -30,6 +30,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/recibir_mensaje", utils_globales.RecibirMessage)
 	mux.HandleFunc("POST /ciclo_instruccion", utils.CicloInstruccion)
+	mux.HandleFunc("POST /desalojar", utils.DesalojarCPU)
 	//mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
 
 	err := http.ListenAndServe(":" + puerto_cpu, mux)

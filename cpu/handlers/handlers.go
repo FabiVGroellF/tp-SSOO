@@ -28,41 +28,52 @@ func (r ReadHandler) Ejecutar(pc int, pid int, nombre string, args []string) (in
 
 	if estaEnCache == "1" {
 		// Leer desde la cache
-		cacheContenido, pagina := utils.LeerCache(direccion, tamaño)
+		cacheContenido, direccion, pagina := utils.LeerCache(args[0], tamaño)
 		if cacheContenido == nil {
 			slog.Error(fmt.Sprintf("Error al leer desde la cache: Página %d no encontrada", pagina))
 			return pc + 1, fmt.Errorf("error al leer desde la cache")
 		}
-		slog.Info(fmt.Sprintf("PID: %d - Acción: Leer - Dirección Física: Leido en Cacha Pagina: %d - Valor: %s", pid, pagina, cacheContenido))
-		return pc + 1, nil
-	} else {
-		url := fmt.Sprintf("http://%s:%d/leer?pid=%d&direccion=%d&tamaño=%d", globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, pid, direccion, tamaño)
-		response := utils_globales.EnviarGetRequest(url)
-		defer response.Body.Close()
-		if response.StatusCode != http.StatusOK {
-			slog.Error(fmt.Sprintf("Error al leer de memoria: %s", response.Status))
-			return pc, fmt.Errorf("error al leer de memoria")
-		}
-
-		var resp globals.ReadResponse
-		if err := json.NewDecoder(response.Body).Decode(&resp); err != nil {
-			slog.Error("Error al decodificar la respuesta de lectura", slog.String("error", err.Error()))
-			return pc, fmt.Errorf("error al decodificar la respuesta de lectura")
-		}
-		// TODO Añadir a la cache
-		//utils.InsertarPaginaACache(resp.PID, resp.Datos, direccion)
-		slog.Info(fmt.Sprintf("PID: %d - Acción: Leer - Dirección Física: %s - Valor: %s", pid, args[2], resp.Datos))
+		slog.Info(fmt.Sprintf("PID: %d - Acción: Leer - Dirección Física:  %d - Valor: %s", pid, direccion, cacheContenido))
 		return pc + 1, nil
 	}
-	
+
+	url := fmt.Sprintf("http://%s:%d/leer?pid=%d&direccion=%d&tamaño=%d", globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, pid, direccion, tamaño)
+	response := utils_globales.EnviarGetRequest(url)
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		slog.Error(fmt.Sprintf("Error al leer de memoria: %s", response.Status))
+		return pc, fmt.Errorf("error al leer de memoria")
+	}
+
+	var resp globals.ReadResponse
+	if err := json.NewDecoder(response.Body).Decode(&resp); err != nil {
+		slog.Error("Error al decodificar la respuesta de lectura", slog.String("error", err.Error()))
+		return pc, fmt.Errorf("error al decodificar la respuesta de lectura")
+	}
+
+	utils.InsertarPaginaACache(args[0], []byte(resp.Datos), direccion, pid)
+	slog.Info(fmt.Sprintf("PID: %d - Acción: Leer - Dirección Física: %s - Valor: %s", pid, args[2], resp.Datos))
+	return pc + 1, nil
 }
 
 type WriteHandler struct{}
 func (w WriteHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args[:2]))
-	slog.Info(fmt.Sprintf("PID: %d - Acción: ESCRIBIR - Dirección Física: %s - Valor: %s", pid, args[2], args[1]))
+	
 	direccion := utils.ConvertirAInt(args[2])
+	estaEnCache := args[3]
+	if estaEnCache == "1" {
+		// Escribir en la cache
+		direccion := utils.EscribirCache(args[0], args[1])
+		if direccion == -1 {
+			slog.Error("Error al escribir en la cache: Página no encontrada")
+			return pc + 1, fmt.Errorf("error al escribir en la cache")
+		}
+		slog.Info(fmt.Sprintf("PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Valor: %s", pid, direccion, args[1]))
+		return pc + 1, nil
+	}
 
+	slog.Info(fmt.Sprintf("PID: %d - Acción: ESCRIBIR - Dirección Física: %s - Valor: %s", pid, args[2], args[1]))
 	body := globals.WriteRequest{
 		PID: pid,
 		Direccion: direccion,
@@ -78,6 +89,9 @@ func (w WriteHandler) Ejecutar(pc int, pid int, nombre string, args []string) (i
 		slog.Error(fmt.Sprintf("Error al escribir en memoria: %s", response.Status))
 		return pc, fmt.Errorf("error al escribir en memoria")
 	}
+
+	utils.InsertarPaginaACache(args[0], []byte(args[1]), direccion, pid)
+
 	return pc + 1, nil
 }
 

@@ -27,7 +27,7 @@
             "request": "launch",
             "mode": "debug",
             "program": "${workspaceFolder}/kernel",
-            "args": ["./test.txt", "400"],
+            "args": ["test.txt", "400"],
             "cwd": "${workspaceFolder}/kernel"
         },
         {

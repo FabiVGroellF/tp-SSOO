@@ -50,3 +50,10 @@ func CicloInstruccion(w http.ResponseWriter, request *http.Request) {
 
 
 }
+
+func DesalojarCPU(w http.ResponseWriter, request *http.Request) {
+	// Esta función se encarga de desalojar la CPU
+	// TODO Implementación pendiente
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("Desalojo de CPU no implementado"))
+}

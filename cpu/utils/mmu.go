@@ -48,6 +48,10 @@ func Init_mmu_config() {
 		Entradas: make([]globals.EntradaCache, globals.CpuConfig.Cache_entries),
 		Puntero: 0,
 	}
+	for i := range globals.Cache.Entradas {
+		globals.Cache.Entradas[i].Contenido = make([]byte, paginationConfig.Page_size)
+		globals.Cache.Entradas[i].Valido = false
+	}
 }
 	
 
@@ -56,8 +60,10 @@ func ObtenerMarco(direccionLogica int, pid int) (int, int, int) {
 	entradas, desplazamiento := CalcularEntradas(direccionLogica)
 
 	if estaEnCache := EstaEnCache(nroPagina); estaEnCache == 1 {
+		slog.Info(fmt.Sprintf("PID: %d - Cache HIT - Pagina: %d", pid, nroPagina))
 		return 0, 0, estaEnCache
 	}
+	slog.Info(fmt.Sprintf("PID: %d - Cache MISS - Pagina: %d", pid, nroPagina))
 
 	if marco, ok := BuscarTLB(nroPagina); ok {
 		slog.Info(fmt.Sprintf("PID: %d - TLB HIT - Pagina: %d", pid, nroPagina))
