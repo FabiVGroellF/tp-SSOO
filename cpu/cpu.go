@@ -30,7 +30,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/recibir_mensaje", utils_globales.RecibirMessage)
 	mux.HandleFunc("POST /ciclo_instruccion", utils.CicloInstruccion)
-	mux.HandleFunc("POST /desalojar", utils.DesalojarCPU)
+	mux.HandleFunc("GET /desalojar", utils.DesalojarCPU)
 	//mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
 
 	err := http.ListenAndServe(":" + puerto_cpu, mux)
@@ -67,6 +67,8 @@ func init_configuracion(args []string) int {
 	}
 
 	utils.Init_mmu_config()
+
+	globals.CpuId = &id // Guardar el ID de la CPU en la variable global
 
 	return id
 }

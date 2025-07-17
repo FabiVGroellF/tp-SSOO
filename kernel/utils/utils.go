@@ -31,6 +31,7 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 	// Inicializar el registro de timestamp para este proceso
     globals.EstadoActualTimestamps[pcb.PID] = make(map[string]int64)
     globals.EstadoActualTimestamps[pcb.PID]["NEW"] = time.Now().UnixMilli()
+	slog.Info(fmt.Sprintf("## %d Se crea el proceso - Estado: NEW", pcb.PID))
 
 	globals.Procesos[pcb.PID] = pcb
 	globals.ColaNew = append(globals.ColaNew, pcb)
@@ -107,48 +108,55 @@ func CargarCodigo(pcb globals.PCB) {
 }
 
 
-func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU) {
+func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU, stopChan chan bool) {
 
 	for {
-		env := globals_structs.CicloInstruccionRequest{
-			PID: pcb.PID,
-			PC:  pcb.PC,
-		}
+		select {
+			// FIXME ver como arreglar para que termine
+			case <-stopChan:
+				slog.Debug(fmt.Sprintf("CPU: %d detuvo su ejecución", datosCpu.Id))
+				return
+			default:
+				env := globals_structs.CicloInstruccionRequest{
+					PID: pcb.PID,
+					PC:  pcb.PC,
+				}
 
-		jsonData, err:= json.Marshal(env)
-		if err != nil {
-			fmt.Println("error serializando JSON: %w", err)
-			return
-		}
-		
-		url := fmt.Sprintf("http://%s:%v/ciclo_instruccion", datosCpu.Ip, datosCpu.Puerto)
-		resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
-		if err != nil {
-			fmt.Println("error haciendo POST a cpu: %w", err)
-			return 
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			fmt.Printf("cpu devolvió código inesperado: %d", resp.StatusCode)
-			return 
-		}
-		
-		var respData map[string]interface{}
-        if err := json.NewDecoder(resp.Body).Decode(&respData); err != nil {
-            fmt.Printf("error decodificando respuesta: %v\n", err)
-            return
-        }
-        
-        // Update PC with the new value
-        if nuevoPC, ok := respData["nuevo_pc"].(float64); ok {
-            pcb.PC = int(nuevoPC)
-			// Update the PCB in the global map
-			globals.Procesos[pcb.PID] = pcb
-            slog.Debug(fmt.Sprintf("Ciclo de instrucción ejecutado correctamente, nuevo PC: %d\n", pcb.PC))
-        } else {
-            slog.Error("Error: No se pudo obtener el nuevo PC de la respuesta")
-            os.Exit(0)
-        }
+				jsonData, err:= json.Marshal(env)
+				if err != nil {
+					fmt.Println("error serializando JSON: %w", err)
+					return
+				}
+				
+				url := fmt.Sprintf("http://%s:%v/ciclo_instruccion", datosCpu.Ip, datosCpu.Puerto)
+				resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
+				if err != nil {
+					fmt.Println("error haciendo POST a cpu: %w", err)
+					return 
+				}
+				defer resp.Body.Close()
+				if resp.StatusCode != http.StatusOK {
+					fmt.Printf("cpu devolvió código inesperado: %d", resp.StatusCode)
+					return 
+				}
+				
+				var respData map[string]interface{}
+				if err := json.NewDecoder(resp.Body).Decode(&respData); err != nil {
+					fmt.Printf("error decodificando respuesta: %v\n", err)
+					return
+				}
+				
+				// Update PC with the new value
+				if nuevoPC, ok := respData["nuevo_pc"].(float64); ok {
+					pcb.PC = int(nuevoPC)
+					// Update the PCB in the global map
+					globals.Procesos[pcb.PID] = pcb
+					slog.Debug(fmt.Sprintf("Ciclo de instrucción ejecutado correctamente, nuevo PC: %d\n", pcb.PC))
+				} else {
+					slog.Error("Error: No se pudo obtener el nuevo PC de la respuesta")
+					os.Exit(0)
+				}
+			}
 	}
 }
 
@@ -265,7 +273,7 @@ func FifoCortoPlazo() {
 			return
 		}
 		globals.MutexReady.Unlock()
-		time.Sleep(1000 * time.Millisecond) // Espera antes de volver a verificar la cola de READY
+		time.Sleep(5000 * time.Millisecond) // Espera antes de volver a verificar la cola de READY
 	}
 }
 
@@ -294,7 +302,11 @@ func ejecutarProceso(pcb globals.PCB) {
 	pcb = RegistrarCambioEstado(pcb.PID, "READY", "EXEC")
 	
 	cpu := obtenerCpuLibre()
-	go CicloInstruccionCpu(pcb, cpu)
+	globals.MutexCPUsControl.Lock()
+    control := &globals.CPUControl{StopChan: make(chan bool)}
+    globals.CanalesCPUsControl[cpu.Id] = control
+    globals.MutexCPUsControl.Unlock()
+	go CicloInstruccionCpu(pcb, cpu, control.StopChan)
 }
 
 func obtenerCpuLibre() globals_structs.DatosCPU {
@@ -312,6 +324,7 @@ func obtenerCpuLibre() globals_structs.DatosCPU {
 func RegistrarCambioEstado(pid int, estadoAnterior, nuevoEstado string) globals.PCB {
     pcb := globals.Procesos[pid]
     ahora := time.Now().UnixMilli()
+	
     
     // Si existe un timestamp para el estado anterior, calculamos el tiempo transcurrido
     if timestamp, ok := globals.EstadoActualTimestamps[pid][estadoAnterior]; ok {
@@ -321,7 +334,7 @@ func RegistrarCambioEstado(pid int, estadoAnterior, nuevoEstado string) globals.
         // Actualizamos el PCB en el mapa global
         globals.Procesos[pid] = pcb
     }
-
+	slog.Info(fmt.Sprintf("## %d Pasa del estado %s al estado %s", pid, estadoAnterior, nuevoEstado))
 	if nuevoEstado == "EXIT" {
 		return pcb
 	}
@@ -337,4 +350,46 @@ func RegistrarCambioEstado(pid int, estadoAnterior, nuevoEstado string) globals.
         pid, estadoAnterior, nuevoEstado, estadoAnterior, pcb.MT[estadoAnterior]))
 
 	return pcb
+}
+
+func LiberarCpu(cpuId int) {
+	globals.MutexCPUsControl.Lock()
+	defer globals.MutexCPUsControl.Unlock()
+	if control, ok := globals.CanalesCPUsControl[cpuId]; ok {
+		select {
+        	case control.StopChan <- true:
+        	default: // no se bloquea si ya se envió
+        }
+		delete(globals.CanalesCPUsControl, cpuId) // Eliminar el canal de control de la CPU
+
+        for i, cpu := range globals.CPUsActivas {
+            if cpu.Id == cpuId {
+                cpu.Ocupado = false // Marcar la CPU como libre
+                globals.CPUsActivas[i] = cpu // Actualizar la CPU en el array
+                
+                url := fmt.Sprintf("http://%s:%d/desalojar", cpu.Ip, cpu.Puerto)
+                utils_globales.EnviarGetRequest(url) // Notificar a la CPU que se ha desocupado
+                slog.Debug(fmt.Sprintf("CPU %d liberada", cpuId))
+                return
+            }
+        }
+        // If we get here, we didn't find a CPU with the matching ID
+        slog.Error(fmt.Sprintf("No se encontró la CPU con ID %d en CPUsActivas", cpuId))
+	} else {
+		slog.Error(fmt.Sprintf("No se encontró el control de la CPU %d", cpuId))
+	}
+}
+
+func FinalizarProceso(pcb globals.PCB) {
+	// Eliminar el proceso de la lista de procesos
+	url := fmt.Sprintf("http://%s:%d/finalizar_proceso?pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.PID)
+	response := utils_globales.EnviarGetRequest(url)
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		slog.Error(fmt.Sprintf("Error al finalizar el proceso %d: %s", pcb.PID, response.Status))
+		os.Exit(1)
+	}
+
+	delete(globals.Procesos, pcb.PID)
+	slog.Debug(fmt.Sprintf("Proceso %d finalizado y eliminado de la lista de procesos", pcb.PID))
 }

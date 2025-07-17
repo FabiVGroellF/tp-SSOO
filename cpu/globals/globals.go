@@ -17,6 +17,8 @@ type Config struct {
 
 var CpuConfig *Config
 
+var CpuId *int
+
 type OperacionHandler interface {
 	Ejecutar(pc int, pid int, nombre string, argumentos []string) (int, error)
 }

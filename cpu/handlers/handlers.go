@@ -114,6 +114,7 @@ func (io IOHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int
 
 	syscallRequest := globals_structs.SyscallRequest{
 		PID:     pid,
+		CpuId:  *globals.CpuId,
 		NombreSyscall: "IO",
 		Argumentos: args,
 	}
@@ -146,5 +147,23 @@ func (dm DumpMemoryHandler) Ejecutar(pc int, pid int, nombre string, args []stri
 type ExitHandler struct{}
 func (e ExitHandler) Ejecutar(pc int, pid int, nombre string, args []string) (int, error) {
 	slog.Info(fmt.Sprintf("## PID: %d - Ejecutando: %s - %s", pid, nombre, args))
-	return pc + 1, nil
+
+	syscallRequest := globals_structs.SyscallRequest{
+		PID:     pid,
+		CpuId:  *globals.CpuId,
+		NombreSyscall: nombre,
+		Argumentos: args,
+	}
+
+	body, err := json.Marshal(syscallRequest)
+    if err != nil {
+		slog.Error("Error al codificar el handshake inicial", slog.String("error", err.Error()))
+    }
+
+
+	url := fmt.Sprintf("http://%s:%d/syscalls", globals.CpuConfig.Ip_ker, globals.CpuConfig.Port_ker)
+    response := utils_globales.EnviarPostRequest(url, body)
+	defer response.Body.Close()
+
+	return pc + 1 , nil
 }

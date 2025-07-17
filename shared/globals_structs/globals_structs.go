@@ -35,6 +35,7 @@ type Instrucciones struct {
 
 type SyscallRequest struct {
 	PID int `json:"pid"`
+	CpuId int `json:"cpu_id"`
 	NombreSyscall string `json:"nombreSyscall"`
 	Argumentos []string `json:"argumentos"`
 }

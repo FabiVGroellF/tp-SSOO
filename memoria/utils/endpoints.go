@@ -156,3 +156,23 @@ func LeerDeMemoria(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(response)
 }
+
+func FinalizarProceso(w http.ResponseWriter, r *http.Request) {
+	// FUNCIÓN PARA FINALIZAR UN PROCESO
+	pidStr := r.URL.Query().Get("pid")
+	pid, err := strconv.Atoi(pidStr)
+	if err != nil {
+		http.Error(w, "PID inválido", http.StatusBadRequest)
+		return
+	}
+
+	if _, exists := globals.PseudocodeTable[pid]; !exists {
+		http.Error(w, "Proceso no encontrado", http.StatusNotFound)
+		return
+	}
+
+	delete(globals.PseudocodeTable, pid)
+	slog.Info(fmt.Sprintf("## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: <ATP>; Inst.Sol.: <Inst.Sol.>; SWAP: <SWAP>; Mem.Prin.: <Mem.Prin.>; Lec.Mem.: <Lec.Mem.>; Esc.Mem.: <Esc.Mem.>", pid))
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("Proceso finalizado."))
+}

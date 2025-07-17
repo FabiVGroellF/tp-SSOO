@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
@@ -67,19 +69,19 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 
 	log.Printf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.NombreSyscall, syscallRequest.Argumentos)
 
-	// switch syscallRequest.NombreSyscall {
-	// case "INIC_PROC":
-	// 	syscalls.INIT_PROC()
-	// case "IO":
-	// 	syscalls.IO(syscallRequest.PID, syscallRequest.Argumentos)
-	// case "EXIT":
-	// 	syscalls.EXIT(syscallRequest.PID)
-	// case "DUMP_MEMORY":
-	// 	syscalls.Dump_memory()
-	// default:
-	// 	http.Error(w, "Syscall no reconocida", http.StatusBadRequest)
-	// 	return
-	// }
+	switch syscallRequest.NombreSyscall {
+	case "INIC_PROC":
+		//syscalls.INIT_PROC()
+	case "IO":
+		//syscalls.IO(syscallRequest.PID, syscallRequest.Argumentos)
+	case "EXIT":
+		syscalls.EXIT(syscallRequest.PID, syscallRequest.CpuId)
+	case "DUMP_MEMORY":
+		syscalls.Dump_memory()
+	default:
+		http.Error(w, "Syscall no reconocida", http.StatusBadRequest)
+		return
+	}
 	
 }
 
@@ -113,6 +115,8 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
 		return
 	}
+
+	slog.Info(fmt.Sprintf("## %d finalizó IO y pasa a READY", trabajoIO.PID))
 
 	if globals.ProcesosEsperandoIO[trabajoIO.NombreIO] != nil {
 		ProcesoSiguiente := globals.ProcesosEsperandoIO[trabajoIO.NombreIO][0]

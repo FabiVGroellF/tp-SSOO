@@ -50,6 +50,8 @@ var MutexNew sync.Mutex
 var MutexReady sync.Mutex
 var MutexExec sync.Mutex
 var MutexBlocked sync.Mutex
+var MutexSuspReady sync.Mutex
+var MutexSuspBlocked sync.Mutex
 var MutexCPUsControl sync.Mutex
 
 // Semaforos para sincronizacion
