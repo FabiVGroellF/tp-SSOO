@@ -52,7 +52,11 @@ var MutexExec sync.Mutex
 var MutexBlocked sync.Mutex
 var MutexSuspReady sync.Mutex
 var MutexSuspBlocked sync.Mutex
+// Mutex CPUs
 var MutexCPUsControl sync.Mutex
+var MutexCpusActivas sync.Mutex
+// Mutex procesos
+var MutexPCB sync.Mutex
 // TODO Usar mutex IO
 var MutexIOsActivas sync.Mutex
 var MutexProcesosUsandoIO sync.Mutex
@@ -62,10 +66,10 @@ var MutexProcesosEsperandoIO sync.Mutex
 var CanalColaNew = make(chan int, 10)
 var CanalesCPUsControl = make(map[int]*CPUControl)
 
-// Lista de procesos activos, contiene solo PID de los procesos
+// Lista de procesos activos, contiene solo PID de los procesos TODO: BORRAR?
 var ProcesosActivos []PCB
 
-// Mapa de todos los procesos en el sistema
+// Mapa de todos los procesos en el sistema TODO: implementar mutex
 var Procesos = make(map[int]PCB)
 
 // Administracion de IO

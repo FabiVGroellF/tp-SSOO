@@ -15,11 +15,13 @@ func INIT_PROC(filepath string, tamanio int) {
 	utils.CrearPCB(filepath, tamanio)
 }
 
-func EXIT(pid int, cpuId int) {
+func EXIT(pid int, cpuId int, estaBloqueado bool) {
 	// Identificar el proceso que hizo la syscall
 	// Avisar a memoria que se finalizo el proceso
 	pcb := utils.RegistrarCambioEstado(pid, "EXEC", "EXIT")
-	utils.LiberarCpu(cpuId)
+	if !estaBloqueado {
+		utils.LiberarCpu(cpuId)
+	}
 	utils.FinalizarProceso(pcb)
 	globals.MutexSuspReady.Lock()
 	if len(globals.ColaSuspReady) > 0 {
@@ -58,6 +60,7 @@ func IO(name string, time int, cpuId int, pid int) {
 
 				utils.CambiarExecABlocked(pcb, cpuId)
 
+				go utils.VerificarTiempoSuspension(pid)
 				url := fmt.Sprintf("http://%s:%d/iniciar_io", io.Ip, io.Puerto)
 				body := utils_globales.ConvertirAJson(globals_structs.TrabajoIO{
 					PID:    pid,
@@ -84,7 +87,7 @@ func IO(name string, time int, cpuId int, pid int) {
 		} else {
 			// ESTE CASO ES CUANDO NO EXISTE UN IO CON ESE NOMBRE
 			slog.Error(fmt.Sprintf("## PID: %d - Error: No existe un IO con el nombre %s", pid, name))
-			EXIT(pid, cpuId)
+			EXIT(pid, cpuId, false)
 			return
 		}
 	}
@@ -104,7 +107,10 @@ func IO(name string, time int, cpuId int, pid int) {
     Tiempo: duracion.Milliseconds(),
 } */
 
-func Dump_memory() {
+func Dump_memory(pid int) {
 	// Enviar un mensaje a memoria para que realice un dump de la memoria
+	url := fmt.Sprintf("http://%s:%d/dump_memory?pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pid)
+	response := utils_globales.EnviarGetRequest(url)
+	defer response.Body.Close()
 	//utils_globales.EnviarMensaje(utils.GetIpMemoria(), utils.GetPuertoMemoria(), "Dump de memoria solicitado")
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
@@ -175,4 +176,69 @@ func FinalizarProceso(w http.ResponseWriter, r *http.Request) {
 	slog.Info(fmt.Sprintf("## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: <ATP>; Inst.Sol.: <Inst.Sol.>; SWAP: <SWAP>; Mem.Prin.: <Mem.Prin.>; Lec.Mem.: <Lec.Mem.>; Esc.Mem.: <Esc.Mem.>", pid))
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Proceso finalizado."))
+}
+
+func DumpMemory(w http.ResponseWriter, r *http.Request) {
+	// FUNCIÓN PARA DUMP DE MEMORIA
+	
+	pidSTR := r.URL.Query().Get("pid")
+	pid, err := strconv.Atoi(pidSTR)
+	if err != nil {
+		http.Error(w, "PID inválido", http.StatusBadRequest)
+		return
+	}
+	slog.Info(fmt.Sprintf("## PID: %d - Memory Dump solicitado", pid))
+
+	marcos := ObtenerTodosLosMarcos(pid)
+	cantidadMarcos := len(marcos)
+	if cantidadMarcos == 0 {
+		http.Error(w, "No se encontraron marcos para el PID especificado", http.StatusNotFound)
+		return
+	}
+
+	tamaño := cantidadMarcos * globals.MemoriaConfig.Page_size
+
+	// Crear el archivo de dump con el formato <PID>-<TIMESTAMP>.dmp
+    timestamp := time.Now().Format("20060102-150405") // formato YYYYMMDD-HHMMSS
+    nombreArchivo := fmt.Sprintf("%s/%d-%s.dmp", globals.MemoriaConfig.Dump_path, pid, timestamp)
+
+	archivo, err := os.OpenFile(nombreArchivo, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		http.Error(w, "Error al crear el archivo de dump", http.StatusInternalServerError)
+		return
+	}
+	defer archivo.Close()
+    
+    archivo.WriteString(fmt.Sprintf("TAMAÑO: %d\n", tamaño))
+    for i, marco := range marcos {
+        inicio := marco * globals.MemoriaConfig.Page_size
+        fin := inicio + globals.MemoriaConfig.Page_size
+		if fin > len(globals.Memoria) {
+			fin = len(globals.Memoria)
+		}
+		contenidoMarco := globals.Memoria[inicio:fin]
+		archivo.WriteString(fmt.Sprintf("Marco %d: %s\n", i, string(contenidoMarco)))
+    }
+    
+
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.WriteHeader(http.StatusOK)
+}
+
+func MandarAswap(w http.ResponseWriter, r *http.Request) {
+	// FUNCIÓN PARA MANDAR A SWAP
+	pidStr := r.URL.Query().Get("pid")
+	pid, err := strconv.Atoi(pidStr)
+	if err != nil {
+		http.Error(w, "PID inválido", http.StatusBadRequest)
+		return
+	}
+
+	slog.Info(fmt.Sprintf("## PID: %d - Mandar a SWAP", pid))
+	
+	// Aquí se implementaría la lógica para enviar el proceso a swap
+	// Por simplicidad, solo se simula un mensaje de éxito
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("Proceso enviado a swap."))
 }

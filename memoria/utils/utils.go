@@ -168,3 +168,28 @@ func parsearArchivoPseudocodigo(name string) ([]globals_structs.Instrucciones, e
 
     return instrucciones, nil
 }
+
+func ObtenerTodosLosMarcos(pid int) []int {
+    tabla, ok := globals.TablasDePaginasPorProceso[pid]
+    if !ok {
+        log.Fatalf("Tabla de páginas no encontrada para PID %d", pid)
+    }
+
+    var marcos []int
+
+    ObtenerMarcoDeTabla(*tabla.TablaRaiz, &marcos)
+    return marcos
+}
+
+func ObtenerMarcoDeTabla(tabla globals.TablaNivel, marcos *[]int) {
+
+    for _, entrada := range tabla.Entradas {
+        if entrada.EsUltimoNivel {
+            if entrada.Marco != -1 { // Si hay un marco asignado
+                *marcos = append(*marcos, entrada.Marco)
+            }
+        } else {
+            ObtenerMarcoDeTabla(*entrada.Siguiente, marcos)
+        }
+    }
+}

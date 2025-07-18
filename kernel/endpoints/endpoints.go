@@ -89,9 +89,9 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 		}
 		syscalls.IO(syscallRequest.Argumentos[0], tiempo, syscallRequest.CpuId, syscallRequest.PID)
 	case "EXIT":
-		syscalls.EXIT(syscallRequest.PID, syscallRequest.CpuId)
+		syscalls.EXIT(syscallRequest.PID, syscallRequest.CpuId, false)
 	case "DUMP_MEMORY":
-		syscalls.Dump_memory()
+		syscalls.Dump_memory(syscallRequest.PID)
 	default:
 		http.Error(w, "Syscall no reconocida", http.StatusBadRequest)
 		return
@@ -111,12 +111,13 @@ func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 	}
 	pid := globals.ProcesosUsandoIO[datosIO.Nombre]
 	if pid != 0 {
-		log.Printf("El proceso %d está usando el IO %s, cambiando a EXIT", pid, datosIO.Nombre)
-		utils.CambiarProcesoBlockedAExit(pid) 
+		slog.Debug(fmt.Sprintf("El proceso %d está usando el IO %s, cambiando a EXIT", pid, datosIO.Nombre))
+		utils.CambiarProcesoBlockedAExit(pid)
+		syscalls.EXIT(pid, -1, true)
 	}
 	utils.DesactivarIO(datosIO)
 
-	log.Printf("Finalizando IO: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
+	slog.Debug(fmt.Sprintf("Finalizando IO: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto))
 	w.WriteHeader(http.StatusOK)
 }
 
