@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/globals"
@@ -21,6 +22,7 @@ func RegistrarIO(ip string, puerto int, nombreIO string) { // La IO envia sus da
 	})
 	if err != nil {
 		slog.Error(fmt.Sprintf("Error al codificar Datos de IO: %v", err))
+		os.Exit(1)
 	}
 	r := utils_globales.EnviarPostRequest(url, body)
 	defer r.Body.Close()
@@ -36,20 +38,14 @@ func IniciarIOEndpoint(w http.ResponseWriter, request *http.Request) {
 		return
 	}
 
-	nombre := request.URL.Query().Get("nombre")
-	if nombre == "" {
-		http.Error(w, "El nombre del IO no puede estar vacío", http.StatusBadRequest)
-		return
-	}
-
-	go IniciarIO(trabajoIO, nombre)
+	go IniciarIO(trabajoIO)
 	w.WriteHeader(http.StatusOK)
 }
 
-func IniciarIO(trabajoIO globals_structs.TrabajoIO, nombre string){
+func IniciarIO(trabajoIO globals_structs.TrabajoIO){
 	slog.Info(fmt.Sprintf("Inicio de IO: ## PID: %d - Inicio de IO - Tiempo: %d", trabajoIO.PID, trabajoIO.Tiempo)) 
 	
-	time.Sleep(trabajoIO.Tiempo) // El kernel ya envió el Tiempo en formato de milisegundos
+	time.Sleep(time.Duration(trabajoIO.Tiempo) * time.Millisecond) 
 
 	slog.Info(fmt.Sprintf("Finalización de IO: “## PID: %d - Fin de IO", trabajoIO.PID))
 
@@ -57,7 +53,7 @@ func IniciarIO(trabajoIO globals_structs.TrabajoIO, nombre string){
 	url := fmt.Sprintf("http://%s:%d/trabajo_io_finalizado", globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker)
 	body, err := json.Marshal(globals_structs.TrabajoIOFinalizado{
 		PID: trabajoIO.PID,
-		NombreIO: nombre,
+		NombreIO: *globals.IoName,
 	})
 	if err != nil {
 		slog.Error(fmt.Sprintf("Error al codificar el trabajo de IO finalizado: %v", err))

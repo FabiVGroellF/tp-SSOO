@@ -36,5 +36,3 @@ func PlanificadorCortoPlazo() {
 func PlanificadorMedianoPlazo() int {
 	return 0
 }
-
-// TODO: CPUOcupada y EnviarACPU

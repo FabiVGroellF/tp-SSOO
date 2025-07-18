@@ -106,7 +106,6 @@ func reemplazoCLOCK(pagina int, contenido []byte, direccionFisica int, pid int) 
         // Si la entrada actual no ha sido usada, la reemplazamos
         if !globals.Cache.Entradas[globals.Cache.Puntero].Usado {
             // Reemplazar la entrada
-            // TODO actualizar si la página ha sido modificada
             if globals.Cache.Entradas[globals.Cache.Puntero].Modificado {
                 ActualizarPaginasModificadas(globals.Cache.Entradas[globals.Cache.Puntero])
             }
@@ -156,7 +155,6 @@ func reemplazoCLOCKM(pagina int, contenido []byte, direccionFisica int, pid int)
         
         if !globals.Cache.Entradas[globals.Cache.Puntero].Usado && 
            globals.Cache.Entradas[globals.Cache.Puntero].Modificado {
-            //TODO Página modificada que debe escribirse en memoria
             slog.Info("Página modificada expulsada de caché", 
                 "pagina", globals.Cache.Entradas[globals.Cache.Puntero].Pagina)
             
@@ -210,6 +208,9 @@ func ActualizarPaginasModificadas(entradaCache globals.EntradaCache) {
 
 func LimpiarCache() error{
     for i := range globals.Cache.Entradas {
+        if globals.Cache.Entradas[i].Modificado {
+            ActualizarPaginasModificadas(globals.Cache.Entradas[i])
+        }
         globals.Cache.Entradas[i] = globals.EntradaCache{
             Pagina:     -1,
             Contenido:  nil,

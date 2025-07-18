@@ -23,8 +23,6 @@ func main() {
 
 	// Prueba de Conexion con Memoria
 	utils_globales.EnviarMensaje(globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, "Hola Memoria, soy Kernel")
-	//TODO Borrar esta linea cuando se implemente el handshake de memoria, este esta para probar la carga del pseudocodigo
-	//utils.CargarCodigo(globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem)
 	
 	// Inicio de Planificadores
 	go IniciarPlanificadores(os.Args)

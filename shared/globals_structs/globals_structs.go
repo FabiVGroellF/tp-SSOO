@@ -1,7 +1,5 @@
 package globals_structs
 
-import "time"
-
 type Paquete struct {
 	Datos map[string]interface{} `json:"-"`
 }
@@ -51,5 +49,5 @@ type IODesconectada struct {
 
 type TrabajoIO struct {
 	PID int
-	Tiempo time.Duration
+	Tiempo int
 }

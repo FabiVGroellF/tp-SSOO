@@ -23,7 +23,7 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 	pcb := globals.PCB{
 		PID: globals.PID,
 		PC: 0,
-		ME: map[string]int{"NEW": 1, "READY": 0, "EXEC": 0, "BLOCKED": 0, "SUSP.BLOCKED": 0, "SUSP.READY":0},  // TODO: Ver como incrementar las claves
+		ME: map[string]int{"NEW": 1, "READY": 0, "EXEC": 0, "BLOCKED": 0, "SUSP.BLOCKED": 0, "SUSP.READY":0},  
 		MT: map[string]int64{"NEW": 0, "READY": 0, "EXEC": 0, "BLOCKED": 0, "SUSP.BLOCKED": 0, "SUSP.READY":0},
 		CODE: path,
 		TAMANIO: tamanio,  
@@ -31,7 +31,7 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 	// Inicializar el registro de timestamp para este proceso
     globals.EstadoActualTimestamps[pcb.PID] = make(map[string]int64)
     globals.EstadoActualTimestamps[pcb.PID]["NEW"] = time.Now().UnixMilli()
-	slog.Info(fmt.Sprintf("## %d Se crea el proceso - Estado: NEW", pcb.PID))
+	slog.Info(fmt.Sprintf("## PID: %d Se crea el proceso - Estado: NEW", pcb.PID))
 
 	globals.Procesos[pcb.PID] = pcb
 	globals.ColaNew = append(globals.ColaNew, pcb)
@@ -277,8 +277,6 @@ func FifoCortoPlazo() {
 			globals.MutexExec.Unlock()
 			ejecutarProceso(pcb)
 			slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
-			globals.MutexReady.Unlock()
-			return
 		}
 		globals.MutexReady.Unlock()
 		time.Sleep(5000 * time.Millisecond) // Espera antes de volver a verificar la cola de READY
@@ -342,7 +340,7 @@ func RegistrarCambioEstado(pid int, estadoAnterior, nuevoEstado string) globals.
         // Actualizamos el PCB en el mapa global
         globals.Procesos[pid] = pcb
     }
-	slog.Info(fmt.Sprintf("## %d Pasa del estado %s al estado %s", pid, estadoAnterior, nuevoEstado))
+	slog.Info(fmt.Sprintf("## PID: %d Pasa del estado %s al estado %s", pid, estadoAnterior, nuevoEstado))
 	if nuevoEstado == "EXIT" {
 		return pcb
 	}
@@ -400,4 +398,25 @@ func FinalizarProceso(pcb globals.PCB) {
 
 	delete(globals.Procesos, pcb.PID)
 	slog.Debug(fmt.Sprintf("Proceso %d finalizado y eliminado de la lista de procesos", pcb.PID))
+}
+
+func CambiarExecABlocked(pcb globals.PCB, cpuId int) {
+	// Cambiar el estado del proceso a BLOCKED
+	// TODO CREAR UN TIMER PARA HACER QUE CAMBIE A SUSP.BLOCKED
+	pcb = RegistrarCambioEstado(pcb.PID, "EXEC", "BLOCKED")
+	globals.MutexExec.Lock()
+	for i, execPcb := range globals.ColaExec {
+		if execPcb.PID == pcb.PID {
+			globals.ColaExec = append(globals.ColaExec[:i], globals.ColaExec[i+1:]...)
+			break
+		}
+	}
+	globals.MutexExec.Unlock()
+
+	globals.MutexBlocked.Lock()
+	globals.ColaBlocked = append(globals.ColaBlocked, pcb)
+	globals.MutexBlocked.Unlock()
+
+	LiberarCpu(cpuId)
+	slog.Debug(fmt.Sprintf("Proceso %d cambiado a BLOCKED", pcb.PID))
 }

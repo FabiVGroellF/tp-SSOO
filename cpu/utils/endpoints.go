@@ -2,6 +2,7 @@ package utils
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
@@ -64,7 +65,7 @@ func DesalojarCPU(w http.ResponseWriter, request *http.Request) {
         http.Error(w, "Error al limpiar TLB: "+err.Error(), http.StatusInternalServerError)
         return
     }
-    
+    slog.Info("## Llega interrupción al puerto Interrupt")
     // Respuesta exitosa
     respuesta := map[string]string{
         "estado": "OK",

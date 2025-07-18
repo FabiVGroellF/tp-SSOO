@@ -19,6 +19,7 @@ import (
 
 func main() {
 	ioName := init_configuracion(os.Args)
+	globals.IoName = &ioName
 	slog.Debug(fmt.Sprintf("IO %s configurado en puerto: %v", ioName, globals.IoConfig.Port_io))
 
 	// Manda al kernel los datos del IO

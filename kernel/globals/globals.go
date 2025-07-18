@@ -53,6 +53,10 @@ var MutexBlocked sync.Mutex
 var MutexSuspReady sync.Mutex
 var MutexSuspBlocked sync.Mutex
 var MutexCPUsControl sync.Mutex
+// TODO Usar mutex IO
+var MutexIOsActivas sync.Mutex
+var MutexProcesosUsandoIO sync.Mutex
+var MutexProcesosEsperandoIO sync.Mutex
 
 // Semaforos para sincronizacion
 var CanalColaNew = make(chan int, 10)
@@ -65,17 +69,15 @@ var ProcesosActivos []PCB
 var Procesos = make(map[int]PCB)
 
 // Administracion de IO
-//TODO : MUTEX para cada una de estas structuras
 var IOsActivas []globals_structs.DatosIO 
-var ProcesosUsandoIO map[string]int            
-var ProcesosEsperandoIO map[string][]globals_structs.TrabajoIO
+var ProcesosUsandoIO = make(map[string]int)          
+var ProcesosEsperandoIO = make(map[string][]globals_structs.TrabajoIO)
 
 
 // Administracion de CPU
 var CPUsActivas []globals_structs.DatosCPU
 
 // Administracion de Memoria
-var MemoriaLibre bool = true		   // TODO: Debe consultar a memoria
 var CanalProcesoFinalizado chan bool // Canal para notificar a los procesos que han finalizado
 
 type PseudocodigoRequest struct {

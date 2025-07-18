@@ -6,10 +6,12 @@ import (
 	"log"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
+
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
@@ -30,8 +32,10 @@ func RegistrarIO(w http.ResponseWriter, request *http.Request) {
 	log.Printf("Datos IO recibidos: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
 
 	globals.IOsActivas = append(globals.IOsActivas, datosIO)
+	globals.ProcesosUsandoIO[datosIO.Nombre] = 0
 
 	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("IO registrado correctamente"))
 }
 
 func ConectarCPU(w http.ResponseWriter, request *http.Request){
@@ -51,7 +55,7 @@ func ConectarCPU(w http.ResponseWriter, request *http.Request){
 
 	globals.CPUsActivas = append(globals.CPUsActivas, datosCPU)
 
-	log.Printf("Datos CPU recibidos: ID: %d, IP: %s, Puerto: %d", datosCPU.Id, datosCPU.Ip, datosCPU.Puerto)
+	slog.Debug(fmt.Sprintf("Datos CPU recibidos: ID: %d, IP: %s, Puerto: %d", datosCPU.Id, datosCPU.Ip, datosCPU.Puerto))
 	w.WriteHeader(http.StatusCreated)
 	w.Write([]byte("CPU registrada correctamente"))
 }
@@ -67,13 +71,23 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 		return
 	}
 
-	log.Printf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.NombreSyscall, syscallRequest.Argumentos)
+	slog.Info(fmt.Sprintf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.NombreSyscall, syscallRequest.Argumentos))
 
 	switch syscallRequest.NombreSyscall {
 	case "INIC_PROC":
-		//syscalls.INIT_PROC()
+		tamaño, err := strconv.Atoi(syscallRequest.Argumentos[1])
+		if err != nil {
+			http.Error(w, "Error al convertir el argumento a entero", http.StatusBadRequest)
+			return
+		}
+		syscalls.INIT_PROC(syscallRequest.Argumentos[0], tamaño)
 	case "IO":
-		//syscalls.IO(syscallRequest.PID, syscallRequest.Argumentos)
+		tiempo, err := strconv.Atoi(syscallRequest.Argumentos[1])
+		if err != nil {
+			http.Error(w, "Error al convertir el argumento a entero", http.StatusBadRequest)
+			return
+		}
+		syscalls.IO(syscallRequest.Argumentos[0], tiempo, syscallRequest.CpuId, syscallRequest.PID)
 	case "EXIT":
 		syscalls.EXIT(syscallRequest.PID, syscallRequest.CpuId)
 	case "DUMP_MEMORY":
@@ -116,7 +130,7 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 		return
 	}
 
-	slog.Info(fmt.Sprintf("## %d finalizó IO y pasa a READY", trabajoIO.PID))
+	slog.Info(fmt.Sprintf("## PID: %d finalizó IO y pasa a READY", trabajoIO.PID))
 
 	if globals.ProcesosEsperandoIO[trabajoIO.NombreIO] != nil {
 		ProcesoSiguiente := globals.ProcesosEsperandoIO[trabajoIO.NombreIO][0]
@@ -136,6 +150,42 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 			globals.ProcesosEsperandoIO[trabajoIO.NombreIO] = globals.ProcesosEsperandoIO[trabajoIO.NombreIO][1:]
 		} else {
 			utils.CambiarProcesoBlockedAExit(ProcesoSiguiente.PID)
+		}
+	} 
+	pid := globals.ProcesosUsandoIO[trabajoIO.NombreIO]
+	globals.ProcesosUsandoIO[trabajoIO.NombreIO] = 0
+	estaBlocked := false
+	for i, proceso := range globals.ColaBlocked {
+		if proceso.PID == pid {
+			globals.MutexBlocked.Lock()
+			globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
+			globals.MutexBlocked.Unlock()
+
+			pcb := utils.RegistrarCambioEstado(pid, "BLOCKED", "READY")
+
+			globals.ColaReady = append(globals.ColaReady, pcb)
+
+			estaBlocked = true
+
+			break
+		}
+	}
+
+	if !estaBlocked {
+		for i, proceso := range globals.ColaSuspBlocked {
+			if proceso.PID == pid {
+				globals.MutexSuspBlocked.Lock()
+				globals.ColaSuspBlocked = append(globals.ColaSuspBlocked[:i], globals.ColaSuspBlocked[i+1:]...)
+				globals.MutexSuspBlocked.Unlock()
+
+				pcb := utils.RegistrarCambioEstado(pid, "SUSP.BLOCKED", "SUSP.READY")
+
+				globals.MutexSuspReady.Lock()
+				globals.ColaSuspReady = append(globals.ColaSuspReady, pcb)
+				globals.MutexSuspReady.Unlock()
+
+				break
+			}
 		}
 	}
 

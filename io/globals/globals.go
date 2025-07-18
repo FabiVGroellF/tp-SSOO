@@ -11,3 +11,5 @@ type Config struct {
 
 var IoConfig *Config
 
+var IoName *string
+
