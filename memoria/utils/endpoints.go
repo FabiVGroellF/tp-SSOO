@@ -286,6 +286,7 @@ func DumpMemory(w http.ResponseWriter, r *http.Request) {
 
 func MandarAswap(w http.ResponseWriter, r *http.Request) {
 	// FUNCIÓN PARA MANDAR A SWAP
+	//TODO: SI EL TAMAÑO ES 0 OMITIR
 	pidStr := r.URL.Query().Get("pid")
 	pid, err := strconv.Atoi(pidStr)
 	if err != nil {

@@ -116,7 +116,7 @@ func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 	if pid != 0 {
 		slog.Debug(fmt.Sprintf("El proceso %d está usando el IO %s, cambiando a EXIT", pid, datosIO.Nombre))
 		utils.CambiarProcesoBlockedAExit(pid)
-		sinCircular.MandarAExit(pid, -1, false) // Mandar a EXIT el proceso que estaba usando el IO
+		sinCircular.MandarAExit(pid, -1, true) // Mandar a EXIT el proceso que estaba usando el IO
 	}
 	utils.DesactivarIO(datosIO)
 
@@ -137,7 +137,7 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 	slog.Info(fmt.Sprintf("## PID: %d finalizó IO y pasa a READY", trabajoIO.PID))
 
 	globals.MutexProcesosEsperandoIO.Lock()
-	if globals.ProcesosEsperandoIO[trabajoIO.NombreIO] != nil {
+	if len(globals.ProcesosEsperandoIO[trabajoIO.NombreIO]) > 0 {
 		ProcesoSiguiente := globals.ProcesosEsperandoIO[trabajoIO.NombreIO][0]
 		io, encontrada := utils.BuscarIo(trabajoIO.NombreIO)
 		if encontrada {

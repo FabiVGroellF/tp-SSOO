@@ -52,51 +52,105 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 
 func IO(name string, time int, cpuId int, pid int) {
 	globals.MutexIOsActivas.Lock()
-	for _, io := range globals.IOsActivas {
-		if io.Nombre == name {
+	defer globals.MutexIOsActivas.Unlock()
 
-			globals.MutexProcesosUsandoIO.Lock()
-			if globals.ProcesosUsandoIO[name] == 0 {
-				pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
-				globals.ProcesosUsandoIO[name] = pid
+	ioEncontrado := false
+    var ioDevice globals_structs.DatosIO
+    
+    for _, io := range globals.IOsActivas {
+        if io.Nombre == name {
+            ioEncontrado = true
+            ioDevice = io
+            break  // Important: exit loop when found
+        }
+    }
+
+	if !ioEncontrado {
+        slog.Error(fmt.Sprintf("## PID: %d - Error: No existe un IO con el nombre %s", pid, name))
+        EXIT(pid, cpuId, false)
+        return
+    }
+    
+    // Process the IO request
+    globals.MutexProcesosUsandoIO.Lock()
+	defer globals.MutexProcesosUsandoIO.Unlock()
+    if globals.ProcesosUsandoIO[name] == 0 {
+        pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
+        globals.ProcesosUsandoIO[name] = pid
+        
+        utils.CambiarExecABlocked(pcb, cpuId)
+        
+        go utils.VerificarTiempoSuspension(pid)
+        url := fmt.Sprintf("http://%s:%d/iniciar_io", ioDevice.Ip, ioDevice.Puerto)
+        body := utils_globales.ConvertirAJson(globals_structs.TrabajoIO{
+            PID:    pid,
+            Tiempo: time,
+        })
+        r := utils_globales.EnviarPostRequest(url, body)
+        defer r.Body.Close()
+        
+        slog.Info(fmt.Sprintf("## PID: %d - Bloqueado por IO: %s", pid, name))
+        return
+    } else {
+        // IO device is occupied, add to wait list
+        slog.Info(fmt.Sprintf("## PID: %d - Agregado a la lista de espera del IO: %s", pid, name))
+        pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
+        globals.MutexProcesosEsperandoIO.Lock()
+        globals.ProcesosEsperandoIO[name] = append(globals.ProcesosEsperandoIO[name], globals_structs.TrabajoIO{
+            PID:    pid,
+            Tiempo: time,
+        })
+        globals.MutexProcesosEsperandoIO.Unlock()
+        
+        utils.CambiarExecABlocked(pcb, cpuId)
+        
+        slog.Info(fmt.Sprintf("## PID: %d - Bloqueado por IO: %s", pid, name))
+        return
+    }
+	// for _, io := range globals.IOsActivas {
+	// 	if io.Nombre == name {
+
+	// 		globals.MutexProcesosUsandoIO.Lock()
+	// 		if globals.ProcesosUsandoIO[name] == 0 {
+	// 			pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
+	// 			globals.ProcesosUsandoIO[name] = pid
+
+	// 			utils.CambiarExecABlocked(pcb, cpuId)
+
+	// 			go utils.VerificarTiempoSuspension(pid)
+	// 			url := fmt.Sprintf("http://%s:%d/iniciar_io", io.Ip, io.Puerto)
+	// 			body := utils_globales.ConvertirAJson(globals_structs.TrabajoIO{
+	// 				PID:    pid,
+	// 				Tiempo: time,
+	// 			})
+	// 			r := utils_globales.EnviarPostRequest(url, body)
+	// 			defer r.Body.Close()
+	// 			globals.MutexProcesosUsandoIO.Unlock()
 				
+	// 			return
+	// 		} else {
+	// 			// ESTE CASO ES CUANDO EXISTE UN IO Y ESTA OCUPADO
+	// 			// USANDO, SE AGREGA A LA LISTA DE ESPERA
+	// 			slog.Info(fmt.Sprintf("## PID: %d - Agregado a la lista de espera del IO: %s", pid, name))
+	// 			pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
+	// 			globals.MutexProcesosEsperandoIO.Lock()
+	// 			globals.ProcesosEsperandoIO[name] = append(globals.ProcesosEsperandoIO[name], globals_structs.TrabajoIO{
+	// 				PID:    pid,
+	// 				Tiempo: time,
+	// 			})
+	// 			globals.MutexProcesosEsperandoIO.Unlock()
 
-				utils.CambiarExecABlocked(pcb, cpuId)
-
-				go utils.VerificarTiempoSuspension(pid)
-				url := fmt.Sprintf("http://%s:%d/iniciar_io", io.Ip, io.Puerto)
-				body := utils_globales.ConvertirAJson(globals_structs.TrabajoIO{
-					PID:    pid,
-					Tiempo: time,
-				})
-				r := utils_globales.EnviarPostRequest(url, body)
-				defer r.Body.Close()
-				globals.MutexProcesosUsandoIO.Unlock()
-				
-				return
-			} else {
-				// ESTE CASO ES CUANDO EXISTE UN IO Y ESTA OCUPADO
-				// USANDO, SE AGREGA A LA LISTA DE ESPERA
-				slog.Info(fmt.Sprintf("## PID: %d - Agregado a la lista de espera del IO: %s", pid, name))
-				pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
-				globals.MutexProcesosEsperandoIO.Lock()
-				globals.ProcesosEsperandoIO[name] = append(globals.ProcesosEsperandoIO[name], globals_structs.TrabajoIO{
-					PID:    pid,
-					Tiempo: time,
-				})
-				globals.MutexProcesosEsperandoIO.Unlock()
-
-				utils.CambiarExecABlocked(pcb, cpuId)
-			}
-			globals.MutexProcesosUsandoIO.Unlock()
-			slog.Info(fmt.Sprintf("## PID: %d - Bloqueado por IO: %s", pid, name))
-		} else {
-			// ESTE CASO ES CUANDO NO EXISTE UN IO CON ESE NOMBRE
-			slog.Error(fmt.Sprintf("## PID: %d - Error: No existe un IO con el nombre %s", pid, name))
-			EXIT(pid, cpuId, false)
-			return
-		}
-	}
+	// 			utils.CambiarExecABlocked(pcb, cpuId)
+	// 		}
+	// 		globals.MutexProcesosUsandoIO.Unlock()
+	// 		slog.Info(fmt.Sprintf("## PID: %d - Bloqueado por IO: %s", pid, name))
+	// 	} else {
+	// 		// ESTE CASO ES CUANDO NO EXISTE UN IO CON ESE NOMBRE
+	// 		slog.Error(fmt.Sprintf("## PID: %d - Error: No existe un IO con el nombre %s", pid, name))
+	// 		EXIT(pid, cpuId, false)
+	// 		return
+	// 	}
+	// }
 }
 
 // Para la utilización de estos módulos existirá la syscall “IO” que recibirá dos parámetros:

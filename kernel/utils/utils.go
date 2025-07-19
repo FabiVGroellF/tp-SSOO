@@ -338,6 +338,7 @@ func cambiarNewAReady(){
 func FifoCortoPlazo() {
 	for {
 		<-globals.CanalColaReady
+		// <-globals.CanalCpuFinalizada 
 		globals.MutexCpusActivas.Lock()
 		globals.MutexReady.Lock()
 		if len(globals.ColaReady) > 0 && CpuOcupadas() {
@@ -503,10 +504,7 @@ func LiberarCpu(cpuId int) {
 	globals.MutexCPUsControl.Lock()
 	defer globals.MutexCPUsControl.Unlock()
 	if control, ok := globals.CanalesCPUsControl[cpuId]; ok {
-		select {
-        	case control.StopChan <- true:
-        	default: // no se bloquea si ya se envió
-        }
+		control.StopChan <- true
 		print(fmt.Sprintf("## PID: %d - Liberando CPU: %d\n", cpuId, cpuId))
 		delete(globals.CanalesCPUsControl, cpuId) // Eliminar el canal de control de la CPU
 
@@ -520,6 +518,9 @@ func LiberarCpu(cpuId int) {
                 utils_globales.EnviarGetRequest(url)
                 slog.Debug(fmt.Sprintf("CPU %d liberada", cpuId))
 				globals.MutexCpusActivas.Unlock()
+
+				// Notificar que la CPU ha finalizado un proceso
+				// globals.CanalCpuFinalizada <- true
                 return
             }
         }

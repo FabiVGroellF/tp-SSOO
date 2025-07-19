@@ -66,7 +66,7 @@ var MutexProcesosEsperandoIO sync.Mutex
 
 // Semaforos para sincronizacion
 var CanalColaNew = make(chan int, 1)
-var CanalColaReady = make(chan int, 1)
+var CanalColaReady = make(chan int)
 var CanalesCPUsControl = make(map[int]*CPUControl)
 var CanalProcesoFinalizado = make(chan bool, 10)
 
@@ -107,4 +107,3 @@ type SJFStruct struct {
 var SJFQueue = make(map[int]SJFStruct)
 
 var RafagaCPU = make(map[int]int64)
-	
