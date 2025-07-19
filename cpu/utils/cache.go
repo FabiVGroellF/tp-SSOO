@@ -69,6 +69,11 @@ func InsertarPaginaACache(dirLogicaSTR string, contenido []byte, direccionFisica
     }
     pagina := CalcularNroPaginas(dirLogica)
 
+    if len(globals.Cache.Entradas) == 0 {
+        slog.Debug("Cache en 0, saltando de InsertarPaginaACache")
+        return
+    }
+
 	for i := range globals.Cache.Entradas {
 		if !globals.Cache.Entradas[i].Valido {
 			globals.Cache.Entradas[i] = globals.EntradaCache{
