@@ -56,8 +56,8 @@ func IniciarPlanificadores(args []string) {
 		slog.Error("El tamaño del proceso debe ser mayor o igual a 0")
 		os.Exit(1)
 	}
-	// fmt.Println("Presione ENTER para iniciar los planificadores...")
-    // fmt.Scanln()
+	fmt.Println("Presione ENTER para iniciar los planificadores...")
+    fmt.Scanln()
 	go scheduler.PlanificadorLargoPlazo()
 	go scheduler.PlanificadorCortoPlazo()
 	go scheduler.PlanificadorMedianoPlazo()

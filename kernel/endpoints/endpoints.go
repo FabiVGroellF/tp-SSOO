@@ -29,7 +29,7 @@ func RegistrarIO(w http.ResponseWriter, request *http.Request) {
 		return
 	}
 
-	log.Printf("Datos IO recibidos: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto)
+	slog.Debug(fmt.Sprintf("Datos IO recibidos: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto))
 
 	globals.IOsActivas = append(globals.IOsActivas, datosIO)
 	globals.ProcesosUsandoIO[datosIO.Nombre] = 0
@@ -74,7 +74,7 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 	slog.Info(fmt.Sprintf("Syscall recibida: PID: %d, Tipo: %s, Argumentos: %v", syscallRequest.PID, syscallRequest.NombreSyscall, syscallRequest.Argumentos))
 
 	switch syscallRequest.NombreSyscall {
-	case "INIC_PROC":
+	case "INIT_PROC":
 		tamaño, err := strconv.Atoi(syscallRequest.Argumentos[1])
 		if err != nil {
 			http.Error(w, "Error al convertir el argumento a entero", http.StatusBadRequest)

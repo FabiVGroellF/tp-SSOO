@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"log/slog"
 	"net/http"
@@ -161,8 +162,15 @@ func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU, sto
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			fmt.Printf("cpu devolvió código inesperado: %d", resp.StatusCode)
-			return 
+			slog.Error(fmt.Sprintf("cpu id: %d devolvió código inesperado: %d",datosCpu.Id ,resp.StatusCode))
+			bodyBytes, err := io.ReadAll(resp.Body)
+			if err != nil {
+				// Handle read error
+				return
+			}
+			errorMsg := string(bodyBytes)
+			slog.Error(fmt.Sprintf("Error: %d - %s\n", resp.StatusCode, errorMsg))
+			os.Exit(1) 
 		}
 		
 		var respData map[string]interface{}
@@ -231,24 +239,43 @@ func CambiarProcesoBlockedAExit(pid int) {
 
 func FifoLargoPlazo(){
 	for {
-		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
-		if len(globals.ColaSuspReady) == 0 {
-			globals.MutexNew.Lock()
-			if len(globals.ColaNew) > 0 {
-				cambiarNewAReady()
-				globals.MutexNew.Unlock()
-			} else {
-				globals.MutexNew.Unlock()
-				slog.Debug("Planificador de Largo Plazo: Cola NEW vacía, esperando nuevos procesos")
-				colaNewConProcesos := <- globals.CanalColaNew
-				if colaNewConProcesos == 1 {
-					slog.Debug("Planificador de Largo Plazo: Notificación recibida, procesando nuevos procesos")
-					continue // Vuelve al inicio del ciclo para procesar la cola NEW
-				}
-			}
-		} else {
-			CambiarSuspReadyAReady()
-		}
+		select {
+        case <-globals.CanalColaNew:
+            slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+            // Process all available processes
+            for len(globals.ColaNew) > 0 || len(globals.ColaSuspReady) > 0 {
+                if len(globals.ColaSuspReady) == 0 {
+                    globals.MutexNew.Lock()
+                    if len(globals.ColaNew) > 0 {
+                        cambiarNewAReady()
+                        globals.MutexNew.Unlock()
+                    } else {
+                        globals.MutexNew.Unlock()
+                        break
+                    }
+                } else {
+                    CambiarSuspReadyAReady()
+                }
+            }
+        default:
+            time.Sleep(100 * time.Millisecond)
+        }
+		// slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+		// if len(globals.ColaSuspReady) == 0 {
+		// 	globals.MutexNew.Lock()
+		// 	if len(globals.ColaNew) > 0 {
+		// 		cambiarNewAReady()
+		// 		globals.MutexNew.Unlock()
+		// 	} else {
+		// 		globals.MutexNew.Unlock()
+		// 		slog.Debug("Planificador de Largo Plazo: Cola NEW vacía, esperando nuevos procesos")
+		// 	}
+		// } else {
+		// 	CambiarSuspReadyAReady()
+		// }
+		// slog.Debug("Planificador de Largo Plazo: No hay nuevos procesos en cola, esperando notificación")
+		// time.Sleep(300 * time.Millisecond) 
+		
 	}
 }
 
@@ -282,9 +309,10 @@ func cambiarNewAReady(){
 	pcb = RegistrarCambioEstado(pcb.PID, "NEW", "READY")
 
 	globals.MutexReady.Lock()
+	InicializarProceso(pcb)
 	globals.ColaReady = append(globals.ColaReady, pcb)
 	globals.MutexReady.Unlock()
-	InicializarProceso(pcb)
+
 	slog.Debug(fmt.Sprintf("Proceso %d movido de NEW a READY", pcb.PID))
 }
 

@@ -96,7 +96,7 @@ func ObtenerFramesNecesarios(tamanio int, pid int) *globals.ProcesoInfo {
     frames_necesarios := (tamanio + globals.MemoriaConfig.Page_size - 1) / globals.MemoriaConfig.Page_size
     globals.InfoProcesos[pid] = &globals.ProcesoInfo{
         PID: pid,
-        FrameNecesarios: frames_necesarios,
+        FrameNecesarios: max(frames_necesarios,1),
     }
     return globals.InfoProcesos[pid]
 }
