@@ -10,6 +10,7 @@ import (
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/sinCircular"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
@@ -109,11 +110,13 @@ func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
 		return
 	}
+	globals.MutexProcesosUsandoIO.Lock()
 	pid := globals.ProcesosUsandoIO[datosIO.Nombre]
+	globals.MutexProcesosUsandoIO.Unlock()
 	if pid != 0 {
 		slog.Debug(fmt.Sprintf("El proceso %d está usando el IO %s, cambiando a EXIT", pid, datosIO.Nombre))
 		utils.CambiarProcesoBlockedAExit(pid)
-		syscalls.EXIT(pid, -1, true)
+		sinCircular.MandarAExit(pid, -1, false) // Mandar a EXIT el proceso que estaba usando el IO
 	}
 	utils.DesactivarIO(datosIO)
 
@@ -133,6 +136,7 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 
 	slog.Info(fmt.Sprintf("## PID: %d finalizó IO y pasa a READY", trabajoIO.PID))
 
+	globals.MutexProcesosEsperandoIO.Lock()
 	if globals.ProcesosEsperandoIO[trabajoIO.NombreIO] != nil {
 		ProcesoSiguiente := globals.ProcesosEsperandoIO[trabajoIO.NombreIO][0]
 		io, encontrada := utils.BuscarIo(trabajoIO.NombreIO)
@@ -152,9 +156,14 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 		} else {
 			utils.CambiarProcesoBlockedAExit(ProcesoSiguiente.PID)
 		}
-	} 
+	}
+	globals.MutexProcesosEsperandoIO.Unlock()
+
+	globals.MutexProcesosUsandoIO.Lock()
 	pid := globals.ProcesosUsandoIO[trabajoIO.NombreIO]
 	globals.ProcesosUsandoIO[trabajoIO.NombreIO] = 0
+	globals.MutexProcesosUsandoIO.Unlock()
+
 	estaBlocked := false
 	for i, proceso := range globals.ColaBlocked {
 		if proceso.PID == pid {
@@ -164,7 +173,11 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 
 			pcb := utils.RegistrarCambioEstado(pid, "BLOCKED", "READY")
 
+			globals.MutexReady.Lock()
 			globals.ColaReady = append(globals.ColaReady, pcb)
+			globals.MutexReady.Unlock()
+
+			globals.CanalColaReady <- 1 // Notificar que hay un nuevo proceso en READY
 
 			estaBlocked = true
 
@@ -173,12 +186,13 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 	}
 
 	if !estaBlocked {
+		globals.MutexSuspBlocked.Lock()
 		for i, proceso := range globals.ColaSuspBlocked {
 			if proceso.PID == pid {
 
-				globals.MutexSuspBlocked.Lock()
+				
 				globals.ColaSuspBlocked = append(globals.ColaSuspBlocked[:i], globals.ColaSuspBlocked[i+1:]...)
-				globals.MutexSuspBlocked.Unlock()
+				
 
 				pcb := utils.RegistrarCambioEstado(pid, "SUSP.BLOCKED", "SUSP.READY")
 
@@ -186,11 +200,10 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 				globals.ColaSuspReady = append(globals.ColaSuspReady, pcb)
 				globals.MutexSuspReady.Unlock()
 
-				globals.CanalColaNew <- 1 // Notificar que hay un nuevo proceso en la cola de SuspReady
-
 				break
 			}
 		}
+		globals.MutexSuspBlocked.Unlock()
 	}
 
 	w.WriteHeader(http.StatusOK)

@@ -1,11 +1,12 @@
 package main
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
-	"fmt"
+	//"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/endpoints"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
@@ -58,6 +59,7 @@ func IniciarPlanificadores(args []string) {
 	}
 	fmt.Println("Presione ENTER para iniciar los planificadores...")
     fmt.Scanln()
+	//time.Sleep(15 * time.Second) // Espera para simular la carga del kernel
 	go scheduler.PlanificadorLargoPlazo()
 	go scheduler.PlanificadorCortoPlazo()
 	go scheduler.PlanificadorMedianoPlazo()

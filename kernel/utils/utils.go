@@ -121,7 +121,7 @@ func CargarCodigo(pcb globals.PCB) {
         return 
     }
 
-    fmt.Println("Pseudocódigo enviado correctamente a Memoria")
+    slog.Debug("Pseudocódigo enviado correctamente a Memoria")
 }
 
 
@@ -197,18 +197,25 @@ func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU, sto
 
 func DesactivarIO(datosIo globals_structs.DatosIO) {
 	// Eliminar el IO de la lista de IOs activas
+	globals.MutexIOsActivas.Lock()
 	for i, io := range globals.IOsActivas {
 		if io.Nombre == datosIo.Nombre {
 			globals.IOsActivas = append(globals.IOsActivas[:i], globals.IOsActivas[i+1:]...)
+			globals.MutexIOsActivas.Unlock()
 			break
 		}
 	}
+	globals.MutexProcesosEsperandoIO.Lock()
 	for globals.ProcesosEsperandoIO[datosIo.Nombre] != nil {
 		trabajo := globals.ProcesosEsperandoIO[datosIo.Nombre][0]
 		globals.ProcesosEsperandoIO[datosIo.Nombre] = globals.ProcesosEsperandoIO[datosIo.Nombre][1:]
 		CambiarProcesoBlockedAExit(trabajo.PID)
-		log.Printf("Proceso %d cambiado a EXIT por desactivación de IO %s", trabajo.PID, datosIo.Nombre)
+		slog.Debug(fmt.Sprintf("Proceso %d cambiado a EXIT por desactivación de IO %s", trabajo.PID, datosIo.Nombre))
+		// TODO Mandar a EXIT
+		// Replace sincircular.MandarAExit with the correct function or remove it if unnecessary
+				// sincircular.MandarAExit(trabajo.PID, -1, false)
 	}
+	globals.MutexProcesosEsperandoIO.Unlock()
 
 	log.Printf("IO desactivada correctamente: %s", datosIo.Nombre)
 }
@@ -224,41 +231,52 @@ func BuscarIo(nombre string) (globals_structs.DatosIO, bool) {
 
 func CambiarProcesoBlockedAExit(pid int) {
 	// Cambiar el estado del proceso a EXIT
-	RegistrarCambioEstado(pid, "BLOCKED", "EXIT")
-	// TODO VERIFICAR SI BLOCKED O SUPENDIDO
-	// Eliminar el proceso de la cola de BLOCKED
-	for i, p := range globals.ColaBlocked {
-		if p.PID == pid {
-			globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
-			break
+
+	estaBlocked := EstaBlocked(pid)
+	if estaBlocked{
+		RegistrarCambioEstado(pid, "BLOCKED", "EXIT")
+		// Eliminar el proceso de la cola de BLOCKED
+		globals.MutexBlocked.Lock()
+		for i, p := range globals.ColaBlocked {
+			if p.PID == pid {
+				globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
+				globals.MutexBlocked.Unlock()
+				break
+			}
+		}
+	} else {
+		RegistrarCambioEstado(pid, "SUSP.BLOCKED", "EXIT")
+		globals.MutexSuspBlocked.Lock()
+		for i, p := range globals.ColaSuspBlocked {
+			if p.PID == pid {
+				globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
+				globals.MutexSuspBlocked.Unlock()
+				break
+			}
 		}
 	}
-	
 	slog.Debug(fmt.Sprintf("Proceso %d cambiado a EXIT", pid))
 }
 
 func FifoLargoPlazo(){
 	for {
-		select {
-        case <-globals.CanalColaNew:
-            slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
-            // Process all available processes
-            for len(globals.ColaNew) > 0 || len(globals.ColaSuspReady) > 0 {
-                if len(globals.ColaSuspReady) == 0 {
-                    globals.MutexNew.Lock()
-                    if len(globals.ColaNew) > 0 {
-                        cambiarNewAReady()
-                        globals.MutexNew.Unlock()
-                    } else {
-                        globals.MutexNew.Unlock()
-                        break
-                    }
-                } else {
-                    CambiarSuspReadyAReady()
-                }
-            }
-        default:
-            time.Sleep(100 * time.Millisecond)
+		<-globals.CanalColaNew
+		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+		// Process all available processes
+		for len(globals.ColaNew) > 0 || len(globals.ColaSuspReady) > 0 {
+			if len(globals.ColaSuspReady) == 0 {
+				globals.MutexNew.Lock()
+				if len(globals.ColaNew) > 0 {
+					cambiarNewAReady()
+					globals.MutexNew.Unlock()
+					globals.CanalColaReady <- 1
+				} else {
+					globals.MutexNew.Unlock()
+					break
+				}
+			} else {
+				CambiarSuspReadyAReady()
+			}
         }
 		// slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
 		// if len(globals.ColaSuspReady) == 0 {
@@ -318,6 +336,7 @@ func cambiarNewAReady(){
 
 func FifoCortoPlazo() {
 	for {
+		<-globals.CanalColaReady
 		globals.MutexCpusActivas.Lock()
 		globals.MutexReady.Lock()
 		if len(globals.ColaReady) > 0 && CpuOcupadas() {
@@ -331,7 +350,6 @@ func FifoCortoPlazo() {
 		}
 		globals.MutexReady.Unlock()
 		globals.MutexCpusActivas.Unlock()
-		time.Sleep(5000 * time.Millisecond) // Espera antes de volver a verificar la cola de READY
 	}
 }
 
@@ -420,6 +438,7 @@ func ejecutarProceso(pcb globals.PCB) {
 	
 	cpu := obtenerCpuLibre()
 	pcb.CPUid = cpu.Id // Asignar la CPU al PCB
+	print(fmt.Sprintf("## PID: %d - Asignado a CPU: %d\n", pcb.PID, cpu.Id))
 
 	globals.MutexPCB.Lock()
 	globals.Procesos[pcb.PID] = pcb // Actualizar el PCB en el mapa global
@@ -435,9 +454,10 @@ func ejecutarProceso(pcb globals.PCB) {
 }
 
 func obtenerCpuLibre() globals_structs.DatosCPU {
-	for _, cpu := range globals.CPUsActivas {
+	for i, cpu := range globals.CPUsActivas {
 		if !cpu.Ocupado {
 			cpu.Ocupado = true // Marcar la CPU como ocupada
+			globals.CPUsActivas[i] = cpu // Actualizar la CPU en el array
 			return cpu
 		}
 	}
@@ -487,6 +507,7 @@ func LiberarCpu(cpuId int) {
         	case control.StopChan <- true:
         	default: // no se bloquea si ya se envió
         }
+		print(fmt.Sprintf("## PID: %d - Liberando CPU: %d\n", cpuId, cpuId))
 		delete(globals.CanalesCPUsControl, cpuId) // Eliminar el canal de control de la CPU
 
 		globals.MutexCpusActivas.Lock()
@@ -671,4 +692,15 @@ func BuscaRafagaMasLarga() globals.PCB{
 	
 	return pcb
 
+}
+
+func EstaBlocked(pid int) bool {
+	globals.MutexBlocked.Lock()
+	defer globals.MutexBlocked.Unlock()
+	for _, p := range globals.ColaBlocked {
+		if p.PID == pid {
+			return true
+		}
+	}
+	return false
 }

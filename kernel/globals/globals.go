@@ -65,7 +65,8 @@ var MutexProcesosUsandoIO sync.Mutex
 var MutexProcesosEsperandoIO sync.Mutex
 
 // Semaforos para sincronizacion
-var CanalColaNew = make(chan int, 10)
+var CanalColaNew = make(chan int, 1)
+var CanalColaReady = make(chan int, 1)
 var CanalesCPUsControl = make(map[int]*CPUControl)
 var CanalProcesoFinalizado = make(chan bool, 10)
 

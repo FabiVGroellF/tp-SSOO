@@ -120,6 +120,11 @@ func AgregarTLB(pagina, marco int) {
 	}
 	globals.Mmu.OrdenActual++
 
+	if globals.Mmu.TLBSize == 0 {
+		slog.Debug(fmt.Sprintf("TLB deshabilitada, no se agrega entrada: %d", pagina))
+		return
+	}
+
 	if len(globals.Mmu.TLB) < globals.Mmu.TLBSize {
 		globals.Mmu.TLB = append(globals.Mmu.TLB, entry)
 		return

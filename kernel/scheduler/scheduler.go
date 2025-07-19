@@ -44,6 +44,8 @@ func PlanificadorMedianoPlazo() {
 			globals.MutexSuspReady.Unlock()
 
 			globals.MutexNew.Unlock()
+
+			globals.CanalColaReady <- 1 // Notificar que hay un nuevo proceso en READY
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
