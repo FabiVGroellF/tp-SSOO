@@ -438,7 +438,6 @@ func ejecutarProceso(pcb globals.PCB) {
 	
 	cpu := obtenerCpuLibre()
 	pcb.CPUid = cpu.Id // Asignar la CPU al PCB
-	print(fmt.Sprintf("## PID: %d - Asignado a CPU: %d\n", pcb.PID, cpu.Id))
 
 	globals.MutexPCB.Lock()
 	globals.Procesos[pcb.PID] = pcb // Actualizar el PCB en el mapa global
