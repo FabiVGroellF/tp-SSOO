@@ -3,6 +3,7 @@ package scheduler
 import (
 	"log"
 	"log/slog"
+	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
@@ -30,5 +31,20 @@ func PlanificadorCortoPlazo() {
 		utils.SrtCortoPlazo()
 	} else {
 		slog.Error("Algoritmo de planificación no soportado")
+	}
+}
+
+func PlanificadorMedianoPlazo() {
+	for {
+		if len(globals.ColaSuspReady) > 0 {
+			globals.MutexNew.Lock()
+
+			globals.MutexSuspReady.Lock()
+			utils.CambiarSuspReadyAReady()
+			globals.MutexSuspReady.Unlock()
+
+			globals.MutexNew.Unlock()
+		}
+		time.Sleep(500 * time.Millisecond)
 	}
 }

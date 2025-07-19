@@ -60,6 +60,7 @@ func IniciarPlanificadores(args []string) {
     // fmt.Scanln()
 	go scheduler.PlanificadorLargoPlazo()
 	go scheduler.PlanificadorCortoPlazo()
+	go scheduler.PlanificadorMedianoPlazo()
 	
 	
 }

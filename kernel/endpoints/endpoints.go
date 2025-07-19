@@ -175,6 +175,7 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 	if !estaBlocked {
 		for i, proceso := range globals.ColaSuspBlocked {
 			if proceso.PID == pid {
+
 				globals.MutexSuspBlocked.Lock()
 				globals.ColaSuspBlocked = append(globals.ColaSuspBlocked[:i], globals.ColaSuspBlocked[i+1:]...)
 				globals.MutexSuspBlocked.Unlock()
@@ -184,6 +185,8 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
 				globals.MutexSuspReady.Lock()
 				globals.ColaSuspReady = append(globals.ColaSuspReady, pcb)
 				globals.MutexSuspReady.Unlock()
+
+				globals.CanalColaNew <- 1 // Notificar que hay un nuevo proceso en la cola de SuspReady
 
 				break
 			}
