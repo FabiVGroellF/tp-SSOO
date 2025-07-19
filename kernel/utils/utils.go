@@ -61,8 +61,8 @@ func preguntarMemoria(pcb globals.PCB) bool{
 	response:= utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		globals.CanalProcesoFinalizado <- true
-		preguntarMemoria(pcb) 
+		<-globals.CanalProcesoFinalizado 
+		return preguntarMemoria(pcb) 
 	}
 	return true 
 }
@@ -220,20 +220,25 @@ func CambiarProcesoBlockedAExit(pid int) {
 
 func FifoLargoPlazo(){
 	for {
-		globals.MutexNew.Lock()
+		
 		// Espera a que haya procesos en la cola de NEW
 		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
-		if len(globals.ColaNew) > 0 {
-			cambiarNewAReady()
-			globals.MutexNew.Unlock()
-		} else {
-			globals.MutexNew.Unlock()
-			slog.Debug("Planificador de Largo Plazo: Cola NEW vacía, esperando nuevos procesos")
-			colaNewConProcesos := <- globals.CanalColaNew
-			if colaNewConProcesos == 1 {
-				slog.Debug("Planificador de Largo Plazo: Notificación recibida, procesando nuevos procesos")
-				continue // Vuelve al inicio del ciclo para procesar la cola NEW
+		if len(globals.ColaSuspReady) == 0 {
+			globals.MutexNew.Lock()
+			if len(globals.ColaNew) > 0 {
+				cambiarNewAReady()
+				globals.MutexNew.Unlock()
+			} else {
+				globals.MutexNew.Unlock()
+				slog.Debug("Planificador de Largo Plazo: Cola NEW vacía, esperando nuevos procesos")
+				colaNewConProcesos := <- globals.CanalColaNew
+				if colaNewConProcesos == 1 {
+					slog.Debug("Planificador de Largo Plazo: Notificación recibida, procesando nuevos procesos")
+					continue // Vuelve al inicio del ciclo para procesar la cola NEW
+				}
 			}
+		} else {
+			cambiarSuspReadyAReady()
 		}
 	}
 }
@@ -445,11 +450,7 @@ func VerificarTiempoSuspension(pid int) {
 			
 			globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
 			
-			pcb := RegistrarCambioEstado(pid, "BLOCKED", "SUSP.BLOCKED")
-
-			globals.MutexSuspBlocked.Lock()
-			globals.ColaSuspBlocked = append(globals.ColaSuspBlocked, pcb)
-			globals.MutexSuspBlocked.Unlock()
+			SuspenderProceso(proceso)
 
 			globals.MutexBlocked.Unlock()
 			return
@@ -457,4 +458,38 @@ func VerificarTiempoSuspension(pid int) {
 	}
 	globals.MutexBlocked.Unlock()
 	slog.Debug(fmt.Sprintf("Proceso %d no encontrado en la cola de BLOCKED para cambiar a SUSP.BLOCKED", pid))
+}
+
+func SuspenderProceso(pcb globals.PCB) {
+
+	pcb = RegistrarCambioEstado(pcb.PID, "BLOCKED", "SUSP.BLOCKED")
+
+	globals.MutexSuspBlocked.Lock()
+	globals.ColaSuspBlocked = append(globals.ColaSuspBlocked, pcb)
+	url := fmt.Sprintf("http://%s:%d/mandar_a_swap?pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.PID)
+	r := utils_globales.EnviarGetRequest(url)
+	defer r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		slog.Error(fmt.Sprintf("Error al mandar a swap el proceso %d: %s", pcb.PID, r.Status))
+		os.Exit(1)
+	}
+	slog.Debug(fmt.Sprintf("Proceso %d suspendido y enviado a swap", pcb.PID))
+	globals.MutexSuspBlocked.Unlock()
+
+	slog.Debug(fmt.Sprintf("Proceso %d suspendido y movido a SUSP.BLOCKED", pcb.PID))
+}
+
+func cambiarSuspReadyAReady() {
+	// Mover procesos de SUSP.READY a READY
+	globals.MutexSuspReady.Lock()
+	pcb := globals.ColaSuspReady[0]
+	pcb = RegistrarCambioEstado(pcb.PID, "SUSP.READY", "READY")
+
+	globals.MutexReady.Lock()
+	globals.ColaReady = append(globals.ColaReady, pcb)
+	globals.MutexReady.Unlock()
+	
+	slog.Debug(fmt.Sprintf("Proceso %d movido de SUSP.READY a READY", pcb.PID))
+	globals.ColaSuspReady = globals.ColaSuspReady[1:] // Eliminar el primer proceso de SUSP.READY
+	globals.MutexSuspReady.Unlock()
 }

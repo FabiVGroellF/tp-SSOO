@@ -193,3 +193,26 @@ func ObtenerMarcoDeTabla(tabla globals.TablaNivel, marcos *[]int) {
         }
     }
 }
+
+func PasarAMemoria(pid int, contenido []byte, tamaño int) {
+    VerificarEspacio(tamaño , strconv.Itoa(pid))
+    tabla := globals.TablasDePaginasPorProceso[pid]
+    if tabla == nil {
+        log.Fatalf("Tabla de páginas no encontrada para PID %d", pid)
+    }
+    // Asignar marcos a las páginas del proceso
+    marcos := ObtenerTodosLosMarcos(pid)
+    // Cargar contenido en los marcos en Memoria
+    for i, marco := range marcos {
+        inicio := marco * globals.MemoriaConfig.Page_size
+        fin := inicio + globals.MemoriaConfig.Page_size
+        if i*globals.MemoriaConfig.Page_size < len(contenido) {
+            if fin > len(contenido) {
+                fin = len(contenido)
+            }
+            copy(globals.Memoria[inicio:fin], contenido[i*globals.MemoriaConfig.Page_size:fin])
+        } else {
+            break // No hay más contenido para cargar
+        }
+    }
+}

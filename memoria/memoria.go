@@ -32,7 +32,8 @@ func main() {
 	mux.HandleFunc("POST /cargar_pseudocodigo", utils.CargarPseudocodigo)
 	mux.HandleFunc("GET /finalizar_proceso", utils.FinalizarProceso)
 	mux.HandleFunc("GET /dump_memory", utils.DumpMemory)
-	mux.HandleFunc("GET /mandar_swap", utils.MandarAswap)
+	mux.HandleFunc("GET /mandar_a_swap", utils.MandarAswap)
+	mux.HandleFunc("GET /recuperar_de_swap", utils.RecuperarDeSwap)
 
 	puerto_memoria := ":" + strconv.Itoa(globals.MemoriaConfig.Port_memory)
 	err := http.ListenAndServe(puerto_memoria, mux)

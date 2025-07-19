@@ -65,6 +65,7 @@ var MutexProcesosEsperandoIO sync.Mutex
 // Semaforos para sincronizacion
 var CanalColaNew = make(chan int, 10)
 var CanalesCPUsControl = make(map[int]*CPUControl)
+var CanalProcesoFinalizado = make(chan bool, 10)
 
 // Lista de procesos activos, contiene solo PID de los procesos TODO: BORRAR?
 var ProcesosActivos []PCB
@@ -82,7 +83,7 @@ var ProcesosEsperandoIO = make(map[string][]globals_structs.TrabajoIO)
 var CPUsActivas []globals_structs.DatosCPU
 
 // Administracion de Memoria
-var CanalProcesoFinalizado chan bool // Canal para notificar a los procesos que han finalizado
+ // Canal para notificar a los procesos que han finalizado
 
 type PseudocodigoRequest struct {
     PID          int           `json:"pid"`

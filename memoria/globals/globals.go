@@ -72,6 +72,16 @@ type ProcesoInfo struct {
 
 var InfoProcesos = make(map[int]*ProcesoInfo)
 
+var Swap []byte
+var ListaBloques []BloqueStruct
+
+type BloqueStruct struct {
+	FrameSwap int
+	PID int
+	SalioDeSwap bool
+}
+
+
 
 
 

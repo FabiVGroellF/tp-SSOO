@@ -173,6 +173,7 @@ func FinalizarProceso(w http.ResponseWriter, r *http.Request) {
 	}
 
 	delete(globals.PseudocodeTable, pid)
+	delete(globals.TablasDePaginasPorProceso, pid)
 	slog.Info(fmt.Sprintf("## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: <ATP>; Inst.Sol.: <Inst.Sol.>; SWAP: <SWAP>; Mem.Prin.: <Mem.Prin.>; Lec.Mem.: <Lec.Mem.>; Esc.Mem.: <Esc.Mem.>", pid))
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Proceso finalizado."))
@@ -234,11 +235,64 @@ func MandarAswap(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "PID inválido", http.StatusBadRequest)
 		return
 	}
+	marcos := ObtenerTodosLosMarcos(pid)
+	if len(marcos) == 0 {
+		http.Error(w, "No se encontraron marcos para el PID especificado", http.StatusNotFound)
+		return
+	}
+	for _, marco := range marcos {
+        inicio := marco * globals.MemoriaConfig.Page_size
+        fin := inicio + globals.MemoriaConfig.Page_size
+		if fin > len(globals.Memoria) {
+			fin = len(globals.Memoria)
+		}
+		contenidoMarco := globals.Memoria[inicio:fin]
+		globals.Swap = append(globals.Swap, contenidoMarco...)
+		globals.ListaBloques = append(globals.ListaBloques, globals.BloqueStruct{FrameSwap: marco, PID: pid, SalioDeSwap: false})
+    }
 
-	slog.Info(fmt.Sprintf("## PID: %d - Mandar a SWAP", pid))
+	archivo, err := os.OpenFile(globals.MemoriaConfig.Swapfile_path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		http.Error(w, "Error al crear el archivo de swap", http.StatusInternalServerError)
+		return
+	}
+	defer archivo.Close()
+	archivo.Write(globals.Swap)
 	
+	delete(globals.TablasDePaginasPorProceso, pid)
 	// Aquí se implementaría la lógica para enviar el proceso a swap
 	// Por simplicidad, solo se simula un mensaje de éxito
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Proceso enviado a swap."))
+}
+
+func RecuperarDeSwap(w http.ResponseWriter, r *http.Request) {
+	// FUNCIÓN PARA RECUPERAR UN PROCESO DE SWAP
+	pidStr := r.URL.Query().Get("pid")
+	pid, err := strconv.Atoi(pidStr)
+	if err != nil {
+		http.Error(w, "PID inválido", http.StatusBadRequest)
+		return
+	}
+
+	tamañoStr := r.URL.Query().Get("tamaño")
+	tamaño, err := strconv.Atoi(tamañoStr)
+	if err != nil {
+		http.Error(w, "Tamaño inválido", http.StatusBadRequest)
+		return
+	}
+	
+	var contenidoProceso []byte
+
+	for i, bloque := range globals.ListaBloques {
+		if bloque.PID == pid && !bloque.SalioDeSwap {
+			contenidoProceso  = append(contenidoProceso, globals.Swap[i*globals.MemoriaConfig.Page_size:(i+1)*globals.MemoriaConfig.Page_size]...)
+			globals.ListaBloques[i].SalioDeSwap = true
+			slog.Info(fmt.Sprintf("## PID: %d - Proceso recuperado de swap", pid))
+		}
+	}
+	PasarAMemoria(pid, contenidoProceso, tamaño)
+
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("Proceso recuperado de swap."))
 }

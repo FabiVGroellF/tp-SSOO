@@ -32,7 +32,3 @@ func PlanificadorCortoPlazo() {
 		slog.Error("Algoritmo de planificación no soportado")
 	}
 }
-
-func PlanificadorMedianoPlazo() int {
-	return 0
-}

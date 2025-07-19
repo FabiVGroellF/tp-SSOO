@@ -42,6 +42,8 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 	pcb.ME["SUSP. READY"], pcb.MT["SUSP. READY"], 
 	pcb.ME["SUSP. BLOCKED"], pcb.MT["SUSP. BLOCKED"]))
 
+	globals.CanalProcesoFinalizado <- true
+
 	slog.Info(fmt.Sprintf("## PID: %d - Finaliza el proceso", pid))
 
 }
