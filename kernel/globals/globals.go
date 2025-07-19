@@ -13,6 +13,7 @@ type Config struct {
 	Scheduler_algorithm     string  `json:"scheduler_algorithm"`
 	Ready_ingress_algorithm string  `json:"ready_ingress_algorithm"`
 	Alpha                   float32 `json:"alpha"`
+	Initial_estimate        int     `json:"initial_estimate"`
 	Suspension_time         int     `json:"suspension_time"`
 	Log_level               string  `json:"log_level"`
 	Port_ker                int     `json:"port_kernel"`
@@ -94,4 +95,12 @@ type CPUControl struct {
     StopChan chan bool
 }
 
+type SJFStruct struct {
+	PID int
+	EstimacionAnterior float32
+	RafagaCPU int
+	EstimadoSiguiente float32
+}
 
+var SJFQueue map[int]SJFStruct
+	

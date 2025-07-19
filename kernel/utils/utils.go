@@ -40,6 +40,16 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 	globals.MutexNew.Lock()
 	globals.ColaNew = append(globals.ColaNew, pcb)
 	globals.MutexNew.Unlock()
+
+	if globals.KernelConfig.Scheduler_algorithm != "FIFO" {
+		globals.SJFQueue[pcb.PID] = globals.SJFStruct{
+			PID: pcb.PID,
+			EstimacionAnterior: float32(globals.KernelConfig.Initial_estimate),
+			RafagaCPU: 0,
+			EstimadoSiguiente: float32(globals.KernelConfig.Initial_estimate),
+		}
+	}
+
 	globals.CanalColaNew <- 1 // Notifica que hay un nuevo proceso en la cola de NEW
 	return pcb
 }
@@ -297,6 +307,7 @@ func FifoCortoPlazo() {
 }
 
 func SjfCortoPlazo() {
+
 }
 
 func SrtCortoPlazo() {
@@ -496,5 +507,25 @@ func CambiarSuspReadyAReady() {
 
 	slog.Debug(fmt.Sprintf("Proceso %d movido de SUSP.READY a READY", pcb.PID))
 	globals.ColaSuspReady = globals.ColaSuspReady[1:] // Eliminar el primer proceso de SUSP.READY
+
+}
+
+func CalcularRafagaSJF(pid int){
+	// Calcular la rafaga SJF para el proceso dado
+	alfa := globals.KernelConfig.Alpha
+	sjfProceso := globals.SJFQueue[pid]
+	estimacionSiguiente := alfa * float32(sjfProceso.RafagaCPU) + (1 - alfa) * float32(sjfProceso.EstimacionAnterior)
+
+	globals.SJFQueue[pid] = globals.SJFStruct{
+		PID: sjfProceso.PID,
+		EstimacionAnterior: sjfProceso.EstimadoSiguiente,
+		RafagaCPU: sjfProceso.RafagaCPU,
+		EstimadoSiguiente: estimacionSiguiente,
+	}
+
+
+}
+
+func CalcularRafagaSRT(){
 
 }
