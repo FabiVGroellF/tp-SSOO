@@ -103,7 +103,7 @@ type SJFStruct struct {
 	EstimadoSiguiente float32
 }
 
-var SJFQueue map[int]SJFStruct
+var SJFQueue = make(map[int]SJFStruct)
 
-var RafagaCPU map[int]int64
+var RafagaCPU = make(map[int]int64)
 	

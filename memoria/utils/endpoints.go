@@ -22,6 +22,21 @@ func InicializarProceso(w http.ResponseWriter, request *http.Request) {
 		return
 	}
 
+	globals.MutexMetricas.Lock()
+	pidInt, err := strconv.Atoi(pid)
+	if err != nil {
+		http.Error(w, "PID inválido", http.StatusBadRequest)
+		return
+	}
+	globals.MetricasPorProceso[pidInt] = globals.Metricas{
+		AccesoATablas: 0,
+		InstruccionesSolicitadas: 0,
+		BajadasASwap: 0,
+		SubidasAMemoria: 0,
+		LecturasAMemoria: 0,
+		EscriturasAMemoria: 0,
+	}
+    globals.MutexMetricas.Unlock()
 
 	if VerificarEspacio(tamanio_proceso, pid) {
 		w.WriteHeader(http.StatusOK)
@@ -39,6 +54,12 @@ func GetInstruccion(w http.ResponseWriter, r *http.Request) {
 
     pid, _ := strconv.Atoi(pidStr)
     pc, _ := strconv.Atoi(pcStr)
+
+	globals.MutexMetricas.Lock()
+	metricas := globals.MetricasPorProceso[pid]
+	metricas.InstruccionesSolicitadas++
+	globals.MetricasPorProceso[pid] = metricas
+	globals.MutexMetricas.Unlock()
 
     instrucciones, ok := globals.PseudocodeTable[pid]
     if !ok {
@@ -101,6 +122,14 @@ func ObtenerMarco(w http.ResponseWriter, r *http.Request) {
 	}
 	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay)) 
 	marco := resolverMarco(req.PID, req.Entradas)
+
+	globals.MutexMetricas.Lock()
+	metricas := globals.MetricasPorProceso[req.PID]
+	metricas.AccesoATablas += globals.MemoriaConfig.Number_of_levels
+	globals.MetricasPorProceso[req.PID] = metricas
+	globals.MutexMetricas.Unlock()
+
+
 	slog.Debug(fmt.Sprintf("Marco obtenido: %d", marco))
 	json.NewEncoder(w).Encode(map[string]int{
 		"marco": marco,
@@ -123,6 +152,13 @@ func EscribirEnMemoria(w http.ResponseWriter, r *http.Request) {
 	// convertir string a bytes
 	datosBytes := []byte(req.Datos)
 	copy(globals.Memoria[req.Direccion:], datosBytes)
+
+	globals.MutexMetricas.Lock()
+	metricas := globals.MetricasPorProceso[req.PID]
+	metricas.EscriturasAMemoria++
+	globals.MetricasPorProceso[req.PID] = metricas
+	globals.MutexMetricas.Unlock()
+
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Datos escritos en memoria."))
 }
@@ -153,6 +189,13 @@ func LeerDeMemoria(w http.ResponseWriter, r *http.Request) {
 	response.PID = pid
 	response.Direccion = direccion
 	response.Datos = string(datos)
+
+	globals.MutexMetricas.Lock()
+	metricas := globals.MetricasPorProceso[pid]
+	metricas.LecturasAMemoria++
+	globals.MetricasPorProceso[pid] = metricas
+	globals.MutexMetricas.Unlock()
+
 	w.WriteHeader(http.StatusOK)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(response)
@@ -183,7 +226,12 @@ func FinalizarProceso(w http.ResponseWriter, r *http.Request) {
 	delete(globals.PseudocodeTable, pid)
 	delete(globals.TablasDePaginasPorProceso, pid)
 
-	slog.Info(fmt.Sprintf("## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: <ATP>; Inst.Sol.: <Inst.Sol.>; SWAP: <SWAP>; Mem.Prin.: <Mem.Prin.>; Lec.Mem.: <Lec.Mem.>; Esc.Mem.: <Esc.Mem.>", pid))
+	metricas := globals.MetricasPorProceso[pid]
+
+	slog.Info(fmt.Sprintf("## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP: %d; Mem.Prin.: %d; Lec.Mem.: %d; Esc.Mem.: %d", pid, 
+	metricas.AccesoATablas, metricas.InstruccionesSolicitadas, 
+	metricas.BajadasASwap, metricas.SubidasAMemoria, 
+	metricas.LecturasAMemoria, metricas.EscriturasAMemoria))
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Proceso finalizado."))
 }
@@ -270,6 +318,13 @@ func MandarAswap(w http.ResponseWriter, r *http.Request) {
 	archivo.Write(globals.Swap)
 
 	delete(globals.TablasDePaginasPorProceso, pid)
+
+	globals.MutexMetricas.Lock()
+	metricas := globals.MetricasPorProceso[pid]
+	metricas.BajadasASwap++
+	globals.MetricasPorProceso[pid] = metricas
+	globals.MutexMetricas.Unlock()
+
 	// Aquí se implementaría la lógica para enviar el proceso a swap
 	// Por simplicidad, solo se simula un mensaje de éxito
 	w.WriteHeader(http.StatusOK)
@@ -298,10 +353,16 @@ func RecuperarDeSwap(w http.ResponseWriter, r *http.Request) {
 		if bloque.PID == pid && !bloque.SalioDeSwap {
 			contenidoProceso  = append(contenidoProceso, globals.Swap[i*globals.MemoriaConfig.Page_size:(i+1)*globals.MemoriaConfig.Page_size]...)
 			globals.ListaBloques[i].SalioDeSwap = true
-			slog.Info(fmt.Sprintf("## PID: %d - Proceso recuperado de swap", pid))
 		}
 	}
 	PasarAMemoria(pid, contenidoProceso, tamaño)
+	slog.Info(fmt.Sprintf("## PID: %d - Proceso recuperado de swap", pid))
+
+	globals.MutexMetricas.Lock()
+	metricas := globals.MetricasPorProceso[pid]
+	metricas.SubidasAMemoria++
+	globals.MetricasPorProceso[pid] = metricas
+	globals.MutexMetricas.Unlock()
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Proceso recuperado de swap."))

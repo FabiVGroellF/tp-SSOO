@@ -1,6 +1,10 @@
 package globals
 
-import "github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+import (
+	"sync"
+
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+)
 
 type Config struct {
 	Port_memory int `json:"port_memory"`
@@ -28,6 +32,7 @@ type Metrics struct {
 
 // “## PID: <PID> - Proceso Destruido - Métricas - Acc.T.Pag: <ATP>; Inst.Sol.: <Inst.Sol.>; SWAP: <SWAP>; Mem.Prin.: <Mem.Prin.>; Lec.Mem.: <Lec.Mem.>; Esc.Mem.: <Esc.Mem.>”
 
+var MutexMetricas sync.Mutex
 
 var MemoriaConfig *Config
 
@@ -81,7 +86,16 @@ type BloqueStruct struct {
 	SalioDeSwap bool
 }
 
+type Metricas struct {
+	AccesoATablas int `json:"acceso_a_tablas"`
+	InstruccionesSolicitadas int `json:"instrucciones_solicitadas"`
+	BajadasASwap int `json:"bajadas_a_swap"`
+	SubidasAMemoria int `json:"subidas_a_memoria"`
+	LecturasAMemoria int `json:"lecturas_a_memoria"`
+	EscriturasAMemoria int `json:"escrituras_a_memoria"`
+}
 
+var MetricasPorProceso = make(map[int]Metricas)
 
 
 
