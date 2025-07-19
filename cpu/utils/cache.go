@@ -69,7 +69,7 @@ func InsertarPaginaACache(dirLogicaSTR string, contenido []byte, direccionFisica
     }
     pagina := CalcularNroPaginas(dirLogica)
 
-    if globals.CpuConfig.‎Cache_entries == 0 {
+    if globals.CpuConfig.Cache_entries == 0 {
         slog.Debug("Cache en 0, saltando de InsertarPaginaACache")
         return
     }

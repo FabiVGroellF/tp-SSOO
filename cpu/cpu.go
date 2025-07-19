@@ -53,7 +53,7 @@ func init_configuracion(args []string) int {
     }
 	globals.CpuConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
 	
-	utils_globales.ConfigurarLogger("../utils/loggers/cpu_" + strconv.Itoa(id) + ".log", globals.CpuConfig.Log_level)
+	utils_globales.ConfigurarLogger("cpu_" + strconv.Itoa(id) + ".log", globals.CpuConfig.Log_level)
 
 	globals.Operaciones = map[string]globals.OperacionHandler{
 		"NOOP":        handlers.NoopHandler{},

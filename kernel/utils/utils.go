@@ -329,6 +329,7 @@ func cambiarNewAReady(){
 	globals.MutexReady.Lock()
 	InicializarProceso(pcb)
 	globals.ColaReady = append(globals.ColaReady, pcb)
+	globals.CanalColaReady <- 1 // Notificar que hay un nuevo proceso en READY
 	globals.MutexReady.Unlock()
 
 	slog.Debug(fmt.Sprintf("Proceso %d movido de NEW a READY", pcb.PID))
