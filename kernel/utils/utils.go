@@ -6,69 +6,700 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
+	"sort"
+	"time"
 
-	"github.com/sisoputnfrba/tp-golang/kernel/globals"
-	"github.com/sisoputnfrba/tp-golang/utils/archivo1"
+	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
-func InitConfiguracion(filepath string) *globals.Config {
-	// Inicializa la configuración del sistema
-	var Configuracion *globals.Config
-	
-	configFile, err := os.Open(filepath)
-	if err != nil {
-		log.Fatalf("Error al abrir el archivo de configuración: %v", err)
+func CrearPCB(path string, tamanio  int) globals.PCB {
+	// Crear un nuevo PCB
+	globals.PID++
+	pcb := globals.PCB{
+		PID: globals.PID,
+		PC: 0,
+		ME: map[string]int{"NEW": 1, "READY": 0, "EXEC": 0, "BLOCKED": 0, "SUSP.BLOCKED": 0, "SUSP.READY":0},  
+		MT: map[string]int64{"NEW": 0, "READY": 0, "EXEC": 0, "BLOCKED": 0, "SUSP.BLOCKED": 0, "SUSP.READY":0},
+		CODE: path,
+		TAMANIO: tamanio,
+		CPUid: -1, // Inicialmente no asignado a ninguna CPU  
 	}
-	
-	defer configFile.Close()
-	decoder := json.NewDecoder(configFile)
-	decoder.Decode(&Configuracion)
+	// Inicializar el registro de timestamp para este proceso
+    globals.EstadoActualTimestamps[pcb.PID] = make(map[string]int64)
+    globals.EstadoActualTimestamps[pcb.PID]["NEW"] = time.Now().UnixMilli()
+	slog.Info(fmt.Sprintf("## PID: %d Se crea el proceso - Estado: NEW", pcb.PID))
 
-	return Configuracion
+	globals.MutexPCB.Lock()
+	globals.Procesos[pcb.PID] = pcb
+	globals.MutexPCB.Unlock()
+
+	globals.MutexNew.Lock()
+	globals.ColaNew = append(globals.ColaNew, pcb)
+	globals.MutexNew.Unlock()
+
+	if globals.KernelConfig.Scheduler_algorithm != "FIFO" {
+		globals.SJFQueue[pcb.PID] = globals.SJFStruct{
+			PID: pcb.PID,
+			EstimacionAnterior: float32(globals.KernelConfig.Initial_estimate),
+			RafagaCPU: 0,
+			EstimadoSiguiente: float32(globals.KernelConfig.Initial_estimate),
+		}
+	}
+
+	globals.CanalColaNew <- 1 // Notifica que hay un nuevo proceso en la cola de NEW
+	return pcb
 }
 
-func EnviarMensaje(ip string, puerto int, mensajeTXT string) {
-	// Crear el mensaje a enviar
-	mensaje := archivo1.Mensaje{Mensaje: mensajeTXT}
-	body, err := json.Marshal(mensaje)
-	if err != nil {
-		log.Fatalf("Error al codificar el mensaje: %v", err)
+
+func InicializarProceso(pcb globals.PCB) {
+	// Inicializar la cola de NEW TODO: SEMAFOROS
+	MemoriaLibre := preguntarMemoria(pcb)
+
+	if MemoriaLibre {
+		CargarCodigo(pcb)
 	}
 	
-	// Enviar el mensaje a la dirección IP y puerto especificados
-	url := fmt.Sprintf("http://%s:%v/recibir_mensaje", ip, puerto)
-	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
-	if err != nil {
-		log.Fatalf("Error al enviar el mensaje: %v", err)
-	}
+}
+
+func preguntarMemoria(pcb globals.PCB) bool{
+	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d&pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO, pcb.PID)
+	
+	response:= utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
-
-	// Leer la respuesta del servidor
-	responseBody, err := io.ReadAll(response.Body)
-	if err != nil {
-		log.Fatalf("Error al leer la respuesta: %v", err)
+	if response.StatusCode != http.StatusOK {
+		<-globals.CanalProcesoFinalizado 
+		return preguntarMemoria(pcb) 
 	}
-
-	// Log de la respuesta
-	log.Printf("Mensaje enviado a %s:%v, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
+	return true 
 }
 
-func RecibirMessage(w http.ResponseWriter, request *http.Request) {
-	decoder := json.NewDecoder(request.Body)
-	log.Println("Recibiendo mensaje")
-	var mensaje archivo1.Mensaje
-	err := decoder.Decode(&mensaje)
-	if err != nil {
-		log.Printf("Error al decodificar el mensaje: %v", err.Error())
-		w.WriteHeader(http.StatusBadRequest)
-		w.Write([]byte("Error al decodificar el mensaje"))
-		return
+func CpuExiste(id int) bool {
+    for _, cpu := range globals.CPUsActivas {
+        if cpu.Id == id {
+            return true
+        }
+    }
+    return false
+}
+
+
+func CargarCodigo(pcb globals.PCB) {
+
+	// CODIGO PARA CARGAR EL PSEUDOCODIGO DESDE UN ARCHIVO A MEMORIA
+	// instrucciones, err := parsearArchivoPseudocodigo(pcb.CODE)
+    // if err != nil {
+	// 	log.Printf("Error al parsear el archivo de pseudocódigo: %v", err)
+	// 	fmt.Println("error al leer el archivo")
+	// 	return 
+    // }
+	payload := globals.PseudocodigoRequest{
+        PID:           pcb.PID,
+        NombreProceso: pcb.CODE,
+    }
+
+    jsonData, err := json.Marshal(payload)
+    if err != nil {
+		fmt.Println("error serializando JSON: %w", err)
+        return 
+    }
+	url := fmt.Sprintf("http://%s:%v/cargar_pseudocodigo", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem)
+	resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
+    if err != nil {
+		fmt.Println("error haciendo POST a memoria: %w", err)
+        return 
+    }
+    defer resp.Body.Close()
+
+    if resp.StatusCode != http.StatusCreated {
+		fmt.Printf("memoria devolvió código inesperado: %d", resp.StatusCode)
+        return 
+    }
+
+    slog.Debug("Pseudocódigo enviado correctamente a Memoria")
+}
+
+
+func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU, stopChan chan bool) {
+
+	for {
+		select {
+			case <-stopChan:
+				slog.Debug(fmt.Sprintf("CPU: %d detuvo su ejecución", datosCpu.Id))
+				return
+			default:	
+		}
+		env := globals_structs.CicloInstruccionRequest{
+			PID: pcb.PID,
+			PC:  pcb.PC,
+		}
+
+		jsonData, err:= json.Marshal(env)
+		if err != nil {
+			fmt.Println("error serializando JSON: %w", err)
+			return
+		}
+
+		
+        select {
+        case <-stopChan:
+            slog.Debug(fmt.Sprintf("CPU: %d detuvo su ejecución", datosCpu.Id))
+            return
+        default:
+            // Continue with execution
+        }
+		
+		url := fmt.Sprintf("http://%s:%v/ciclo_instruccion", datosCpu.Ip, datosCpu.Puerto)
+		resp, err := http.Post(url, "application/json", bytes.NewBuffer(jsonData))
+		if err != nil {
+			fmt.Println("error haciendo POST a cpu: %w", err)
+			return 
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			slog.Error(fmt.Sprintf("cpu id: %d devolvió código inesperado: %d",datosCpu.Id ,resp.StatusCode))
+			bodyBytes, err := io.ReadAll(resp.Body)
+			if err != nil {
+				// Handle read error
+				return
+			}
+			errorMsg := string(bodyBytes)
+			slog.Error(fmt.Sprintf("Error: %d - %s\n", resp.StatusCode, errorMsg))
+			os.Exit(1) 
+		}
+		
+		var respData map[string]interface{}
+		if err := json.NewDecoder(resp.Body).Decode(&respData); err != nil {
+			fmt.Printf("error decodificando respuesta: %v\n", err)
+			return
+		}
+		
+		// Update PC with the new value
+		if nuevoPC, ok := respData["nuevo_pc"].(float64); ok {
+			globals.MutexPCB.Lock()
+			pcb = globals.Procesos[pcb.PID]
+			pcb.PC = int(nuevoPC)
+			// Actualizar el PCB
+			globals.Procesos[pcb.PID] = pcb
+			globals.MutexPCB.Unlock()
+			slog.Debug(fmt.Sprintf("Ciclo de instrucción ejecutado correctamente, nuevo PC: %d\n", pcb.PC))
+		} else {
+			slog.Error("Error: No se pudo obtener el nuevo PC de la respuesta")
+			os.Exit(0)
+		}
+	}
+}
+
+func DesactivarIO(datosIo globals_structs.DatosIO) {
+	// Eliminar el IO de la lista de IOs activas
+	globals.MutexIOsActivas.Lock()
+	for i, io := range globals.IOsActivas {
+		if io.Nombre == datosIo.Nombre {
+			globals.IOsActivas = append(globals.IOsActivas[:i], globals.IOsActivas[i+1:]...)
+			globals.MutexIOsActivas.Unlock()
+			break
+		}
+	}
+	globals.MutexProcesosEsperandoIO.Lock()
+	for globals.ProcesosEsperandoIO[datosIo.Nombre] != nil {
+		trabajo := globals.ProcesosEsperandoIO[datosIo.Nombre][0]
+		globals.ProcesosEsperandoIO[datosIo.Nombre] = globals.ProcesosEsperandoIO[datosIo.Nombre][1:]
+		CambiarProcesoBlockedAExit(trabajo.PID)
+		slog.Debug(fmt.Sprintf("Proceso %d cambiado a EXIT por desactivación de IO %s", trabajo.PID, datosIo.Nombre))
+		// TODO Mandar a EXIT
+		// Replace sincircular.MandarAExit with the correct function or remove it if unnecessary
+				// sincircular.MandarAExit(trabajo.PID, -1, false)
+	}
+	globals.MutexProcesosEsperandoIO.Unlock()
+
+	log.Printf("IO desactivada correctamente: %s", datosIo.Nombre)
+}
+
+func BuscarIo(nombre string) (globals_structs.DatosIO, bool) {
+	for _, io := range globals.IOsActivas {
+		if io.Nombre == nombre {
+			return io, true
+		}
+	}
+	return globals_structs.DatosIO{}, false
+}
+
+func CambiarProcesoBlockedAExit(pid int) {
+	// Cambiar el estado del proceso a EXIT
+
+	estaBlocked := EstaBlocked(pid)
+	if estaBlocked{
+		RegistrarCambioEstado(pid, "BLOCKED", "EXIT")
+		// Eliminar el proceso de la cola de BLOCKED
+		globals.MutexBlocked.Lock()
+		for i, p := range globals.ColaBlocked {
+			if p.PID == pid {
+				globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
+				globals.MutexBlocked.Unlock()
+				break
+			}
+		}
+	} else {
+		RegistrarCambioEstado(pid, "SUSP.BLOCKED", "EXIT")
+		globals.MutexSuspBlocked.Lock()
+		for i, p := range globals.ColaSuspBlocked {
+			if p.PID == pid {
+				globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
+				globals.MutexSuspBlocked.Unlock()
+				break
+			}
+		}
+	}
+	slog.Debug(fmt.Sprintf("Proceso %d cambiado a EXIT", pid))
+}
+
+func FifoLargoPlazo(){
+	for {
+		<-globals.CanalColaNew
+		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+		// Process all available processes
+		for len(globals.ColaNew) > 0 || len(globals.ColaSuspReady) > 0 {
+			if len(globals.ColaSuspReady) == 0 {
+				globals.MutexNew.Lock()
+				if len(globals.ColaNew) > 0 {
+					cambiarNewAReady()
+					globals.MutexNew.Unlock()
+					globals.CanalColaReady <- 1
+				} else {
+					globals.MutexNew.Unlock()
+					break
+				}
+			} else {
+				CambiarSuspReadyAReady()
+			}
+        }
+		// slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+		// if len(globals.ColaSuspReady) == 0 {
+		// 	globals.MutexNew.Lock()
+		// 	if len(globals.ColaNew) > 0 {
+		// 		cambiarNewAReady()
+		// 		globals.MutexNew.Unlock()
+		// 	} else {
+		// 		globals.MutexNew.Unlock()
+		// 		slog.Debug("Planificador de Largo Plazo: Cola NEW vacía, esperando nuevos procesos")
+		// 	}
+		// } else {
+		// 	CambiarSuspReadyAReady()
+		// }
+		// slog.Debug("Planificador de Largo Plazo: No hay nuevos procesos en cola, esperando notificación")
+		// time.Sleep(300 * time.Millisecond) 
+		
+	}
+}
+
+func PmcpLargoPlazo(){
+	for {
+		sort.Slice(globals.ColaNew, func(i, j int) bool {
+			return globals.ColaNew[i].TAMANIO < globals.ColaNew[j].TAMANIO
+		})
+		globals.MutexNew.Lock()
+		// Espera a que haya procesos en la cola de NEW
+		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+		if len(globals.ColaNew) > 0 {
+			cambiarNewAReady()
+			globals.MutexNew.Unlock()
+		} else {
+			globals.MutexNew.Unlock()
+			slog.Debug("Planificador de Largo Plazo: Cola NEW vacía, esperando nuevos procesos")
+			colaNewConProcesos := <- globals.CanalColaNew
+			if colaNewConProcesos == 1 {
+				slog.Debug("Planificador de Largo Plazo: Notificación recibida, procesando nuevos procesos")
+				continue // Vuelve al inicio del ciclo para procesar la cola NEW
+			}
+		}
+	}
+}
+
+func cambiarNewAReady(){
+	pcb := globals.ColaNew[0]
+	globals.ColaNew = globals.ColaNew[1:]
+
+	pcb = RegistrarCambioEstado(pcb.PID, "NEW", "READY")
+
+	globals.MutexReady.Lock()
+	InicializarProceso(pcb)
+	globals.ColaReady = append(globals.ColaReady, pcb)
+	globals.MutexReady.Unlock()
+
+	slog.Debug(fmt.Sprintf("Proceso %d movido de NEW a READY", pcb.PID))
+}
+
+func FifoCortoPlazo() {
+	for {
+		<-globals.CanalColaReady
+		globals.MutexCpusActivas.Lock()
+		globals.MutexReady.Lock()
+		if len(globals.ColaReady) > 0 && CpuOcupadas() {
+			pcb := globals.ColaReady[0]
+			globals.ColaReady = globals.ColaReady[1:]
+			globals.MutexExec.Lock()
+			globals.ColaExec = append(globals.ColaExec, pcb)
+			globals.MutexExec.Unlock()
+			ejecutarProceso(pcb)
+			slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
+		}
+		globals.MutexReady.Unlock()
+		globals.MutexCpusActivas.Unlock()
+	}
+}
+
+func SjfCortoPlazo() {
+	for {
+		globals.MutexCpusActivas.Lock()
+		globals.MutexReady.Lock()
+		if len(globals.ColaReady) > 0 && CpuOcupadas() {
+			// Ordenar la cola de READY por estimación SJF
+			for i := 0; i < len(globals.ColaReady); i++ {
+				// Calcular la rafaga SJF para cada proceso en la cola
+				CalcularRafagaSJF(globals.ColaReady[i].PID)
+			}
+			pcb := BuscarRafagaMasCorta()
+			for i, p := range globals.ColaReady {
+				if p.PID == pcb.PID {
+					globals.ColaReady = append(globals.ColaReady[:i], globals.ColaReady[i+1:]...)
+					break
+				}
+			}
+			globals.MutexExec.Lock()
+			globals.ColaExec = append(globals.ColaExec, pcb)
+			globals.MutexExec.Unlock()
+			ejecutarProceso(pcb)
+			slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
+		}
+		globals.MutexReady.Unlock()
+		globals.MutexCpusActivas.Unlock()
+		time.Sleep(5000 * time.Millisecond) // Espera antes de volver a verificar la cola de READY
 	}
 
-	log.Printf("Mensaje recibido: %s", mensaje)
+}
 
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Mensaje recibido"))
+func SrtCortoPlazo() {
+	for {
+		globals.MutexCpusActivas.Lock()
+		globals.MutexReady.Lock()
+		if len(globals.ColaReady) > 0 {
+			// Ordenar la cola de READY por estimación SJF
+			for i := 0; i < len(globals.ColaReady); i++ {
+				// Calcular la rafaga SJF para cada proceso en la cola
+				CalcularRafagaSJF(globals.ColaReady[i].PID)
+			}
+			pcb := BuscarRafagaMasCorta()
+			for i, p := range globals.ColaReady {
+				if p.PID == pcb.PID {
+					globals.ColaReady = append(globals.ColaReady[:i], globals.ColaReady[i+1:]...)
+					break
+				}
+			}
+			// Verificar si las CPUs están ocupadas
+			if CpuOcupadas() {
+				pcb := BuscaRafagaMasLarga()
+				LiberarCpu(pcb.CPUid)
+				slog.Info(fmt.Sprintf("## PID: %d - Desalojado por algoritmo SJF/SR", pcb.PID))
+			}
+			globals.MutexExec.Lock()
+			globals.ColaExec = append(globals.ColaExec, pcb)
+			globals.MutexExec.Unlock()
+			ejecutarProceso(pcb)
+			slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
+		}
+		globals.MutexReady.Unlock()
+		globals.MutexCpusActivas.Unlock()
+		time.Sleep(5000 * time.Millisecond) // Espera antes de volver a verificar la cola de READY
+	}
+}
+
+func CpuOcupadas() bool {
+	if len(globals.CPUsActivas) == 0 {
+		slog.Debug("No hay CPUs activas disponibles")
+		return false
+	}
+	for _, cpu := range globals.CPUsActivas {
+		if !cpu.Ocupado {
+			return true
+		}
+	}
+	return false
+}
+
+func ejecutarProceso(pcb globals.PCB) {
+	// Aquí se implementaría la lógica para ejecutar el proceso en la CPU
+	// Por ejemplo, se podría enviar una solicitud a la CPU para que comience a ejecutar el proceso
+	pcb = RegistrarCambioEstado(pcb.PID, "READY", "EXEC")
+	
+	cpu := obtenerCpuLibre()
+	pcb.CPUid = cpu.Id // Asignar la CPU al PCB
+
+	globals.MutexPCB.Lock()
+	globals.Procesos[pcb.PID] = pcb // Actualizar el PCB en el mapa global
+	globals.MutexPCB.Unlock()
+
+	globals.MutexCPUsControl.Lock()
+    control := &globals.CPUControl{StopChan: make(chan bool, 1)}
+    globals.CanalesCPUsControl[cpu.Id] = control
+    globals.MutexCPUsControl.Unlock()
+
+	globals.RafagaCPU[pcb.PID] = time.Now().UnixMilli()
+	go CicloInstruccionCpu(pcb, cpu, control.StopChan)
+}
+
+func obtenerCpuLibre() globals_structs.DatosCPU {
+	for i, cpu := range globals.CPUsActivas {
+		if !cpu.Ocupado {
+			cpu.Ocupado = true // Marcar la CPU como ocupada
+			globals.CPUsActivas[i] = cpu // Actualizar la CPU en el array
+			return cpu
+		}
+	}
+	slog.Debug("No hay CPUs libres disponibles")
+	return globals_structs.DatosCPU{} // Retorna una CPU vacía si no hay CPUs libres
+}
+
+// RegistrarCambioEstado actualiza las métricas de tiempo cuando un proceso cambia de estado
+func RegistrarCambioEstado(pid int, estadoAnterior, nuevoEstado string) globals.PCB {
+	globals.MutexPCB.Lock()
+	defer globals.MutexPCB.Unlock()
+    pcb := globals.Procesos[pid]
+    ahora := time.Now().UnixMilli()
+	
+    
+    // Si existe un timestamp para el estado anterior, calculamos el tiempo transcurrido
+    if timestamp, ok := globals.EstadoActualTimestamps[pid][estadoAnterior]; ok {
+        tiempoTranscurrido := ahora - timestamp
+        // Sumamos el tiempo transcurrido a la métrica acumulada
+        pcb.MT[estadoAnterior] += tiempoTranscurrido
+        // Actualizamos el PCB en el mapa global
+        globals.Procesos[pid] = pcb
+    }
+	slog.Info(fmt.Sprintf("## PID: %d Pasa del estado %s al estado %s", pid, estadoAnterior, nuevoEstado))
+	if nuevoEstado == "EXIT" {
+		return pcb
+	}
+    
+    // Registrar el timestamp de entrada al nuevo estado
+    globals.EstadoActualTimestamps[pid][nuevoEstado] = ahora
+    
+    // Incrementar contador del nuevo estado
+    pcb.ME[nuevoEstado]++
+    globals.Procesos[pid] = pcb
+    
+    slog.Debug(fmt.Sprintf("Proceso %d cambió de %s a %s. Tiempo en %s: %d ms", 
+        pid, estadoAnterior, nuevoEstado, estadoAnterior, pcb.MT[estadoAnterior]))
+
+	return pcb
+}
+
+func LiberarCpu(cpuId int) {
+	globals.MutexCPUsControl.Lock()
+	defer globals.MutexCPUsControl.Unlock()
+	if control, ok := globals.CanalesCPUsControl[cpuId]; ok {
+		select {
+        	case control.StopChan <- true:
+        	default: // no se bloquea si ya se envió
+        }
+		print(fmt.Sprintf("## PID: %d - Liberando CPU: %d\n", cpuId, cpuId))
+		delete(globals.CanalesCPUsControl, cpuId) // Eliminar el canal de control de la CPU
+
+		globals.MutexCpusActivas.Lock()
+        for i, cpu := range globals.CPUsActivas {
+            if cpu.Id == cpuId {
+                cpu.Ocupado = false // Marcar la CPU como libre
+                globals.CPUsActivas[i] = cpu // Actualizar la CPU en el array
+                
+                url := fmt.Sprintf("http://%s:%d/desalojar", cpu.Ip, cpu.Puerto)
+                utils_globales.EnviarGetRequest(url)
+                slog.Debug(fmt.Sprintf("CPU %d liberada", cpuId))
+				globals.MutexCpusActivas.Unlock()
+                return
+            }
+        }
+        slog.Error(fmt.Sprintf("No se encontró la CPU con ID %d en CPUsActivas", cpuId))
+		os.Exit(1) 
+	} else {
+		slog.Error(fmt.Sprintf("No se encontró el control de la CPU %d", cpuId))
+		os.Exit(1)
+	}
+}
+
+func FinalizarProceso(pcb globals.PCB) {
+	// Eliminar el proceso de la lista de procesos
+	url := fmt.Sprintf("http://%s:%d/finalizar_proceso?pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.PID)
+	response := utils_globales.EnviarGetRequest(url)
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		slog.Error(fmt.Sprintf("Error al finalizar el proceso %d: %s", pcb.PID, response.Status))
+		os.Exit(1)
+	}
+
+	delete(globals.Procesos, pcb.PID)
+	slog.Debug(fmt.Sprintf("Proceso %d finalizado y eliminado de la lista de procesos", pcb.PID))
+}
+
+func CambiarExecABlocked(pcb globals.PCB, cpuId int) {
+	// Cambiar el estado del proceso a BLOCKED
+	// TODO CREAR UN TIMER PARA HACER QUE CAMBIE A SUSP.BLOCKED
+	globals.MutexExec.Lock()
+	for i, execPcb := range globals.ColaExec {
+		if execPcb.PID == pcb.PID {
+			globals.ColaExec = append(globals.ColaExec[:i], globals.ColaExec[i+1:]...)
+			break
+		}
+	}
+	globals.MutexExec.Unlock()
+
+	globals.MutexBlocked.Lock()
+	globals.ColaBlocked = append(globals.ColaBlocked, pcb)
+	globals.MutexBlocked.Unlock()
+
+	LiberarCpu(cpuId)
+	if globals.KernelConfig.Scheduler_algorithm != "FIFO" {
+		ActualizarRafagaCPU(pcb.PID)
+	}
+	slog.Debug(fmt.Sprintf("Proceso %d cambiado a BLOCKED", pcb.PID))
+}
+
+func VerificarTiempoSuspension(pid int) {
+	// Espera el tiempo especificado y luego cambia el estado del proceso
+	time.Sleep(time.Duration(globals.KernelConfig.Suspension_time) * time.Millisecond)
+	
+	globals.MutexBlocked.Lock()
+	for i, proceso := range globals.ColaBlocked {
+		if proceso.PID == pid {
+			
+			globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
+			
+			SuspenderProceso(proceso)
+
+			globals.MutexBlocked.Unlock()
+			return
+		}
+	}
+	globals.MutexBlocked.Unlock()
+	slog.Debug(fmt.Sprintf("Proceso %d no encontrado en la cola de BLOCKED para cambiar a SUSP.BLOCKED", pid))
+}
+
+func SuspenderProceso(pcb globals.PCB) {
+
+	pcb = RegistrarCambioEstado(pcb.PID, "BLOCKED", "SUSP.BLOCKED")
+
+	globals.MutexSuspBlocked.Lock()
+	globals.ColaSuspBlocked = append(globals.ColaSuspBlocked, pcb)
+	url := fmt.Sprintf("http://%s:%d/mandar_a_swap?pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.PID)
+	r := utils_globales.EnviarGetRequest(url)
+	defer r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		slog.Error(fmt.Sprintf("Error al mandar a swap el proceso %d: %s", pcb.PID, r.Status))
+		os.Exit(1)
+	}
+	slog.Debug(fmt.Sprintf("Proceso %d suspendido y enviado a swap", pcb.PID))
+	globals.MutexSuspBlocked.Unlock()
+
+	slog.Debug(fmt.Sprintf("Proceso %d suspendido y movido a SUSP.BLOCKED", pcb.PID))
+}
+
+func CambiarSuspReadyAReady() {
+	// Mover procesos de SUSP.READY a READY
+	pcb := globals.ColaSuspReady[0]
+	pcb = RegistrarCambioEstado(pcb.PID, "SUSP.READY", "READY")
+
+	url := fmt.Sprintf("http://%s:%d/recuperar_de_swap?pid=%d&tamaño=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.PID, pcb.TAMANIO)
+	r := utils_globales.EnviarGetRequest(url)
+	defer r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		slog.Error(fmt.Sprintf("Error al recuperar el proceso %d de swap: %s", pcb.PID, r.Status))
+		os.Exit(1)
+	}
+
+	globals.MutexReady.Lock()
+	globals.ColaReady = append(globals.ColaReady, pcb)
+	globals.MutexReady.Unlock()
+
+	slog.Debug(fmt.Sprintf("Proceso %d movido de SUSP.READY a READY", pcb.PID))
+	globals.ColaSuspReady = globals.ColaSuspReady[1:] // Eliminar el primer proceso de SUSP.READY
+
+}
+
+func CalcularRafagaSJF(pid int){
+	// Calcular la rafaga SJF para el proceso dado
+	alfa := globals.KernelConfig.Alpha
+	sjfProceso := globals.SJFQueue[pid]
+	estimacionSiguiente := alfa * float32(sjfProceso.RafagaCPU) + (1 - alfa) * float32(sjfProceso.EstimacionAnterior)
+
+	globals.SJFQueue[pid] = globals.SJFStruct{
+		PID: sjfProceso.PID,
+		EstimacionAnterior: sjfProceso.EstimadoSiguiente,
+		RafagaCPU: sjfProceso.RafagaCPU,
+		EstimadoSiguiente: estimacionSiguiente,
+	}
+
+}
+
+func CalcularRafagaSRT(){
+
+}
+
+func BuscarRafagaMasCorta() globals.PCB {
+	// Buscar el proceso con la rafaga mas corta en la cola de READY
+	minRafaga := globals.SJFQueue[globals.ColaReady[0].PID].EstimadoSiguiente
+	minIndex := 0
+
+	for i, pcb := range globals.ColaReady {
+		if globals.SJFQueue[pcb.PID].EstimadoSiguiente < minRafaga {
+			minRafaga = globals.SJFQueue[pcb.PID].EstimadoSiguiente
+			minIndex = i
+		}
+	}
+
+	return globals.ColaReady[minIndex]
+}
+
+func ActualizarRafagaCPU(pid int) {
+	// Actualizar la rafaga CPU del proceso en la cola SJF
+	ahora := time.Now().UnixMilli()
+	
+    // Si existe un timestamp para el estado anterior, calculamos el tiempo transcurrido
+    if timestamp, ok := globals.RafagaCPU[pid]; ok {
+        tiempoTranscurrido := ahora - timestamp
+        // Sumamos el tiempo transcurrido a la métrica acumulada
+        globals.RafagaCPU[pid] = tiempoTranscurrido
+    }
+}
+
+func BuscaRafagaMasLarga() globals.PCB{
+	// Buscar el proceso con la rafaga mas larga en la cola de EXEC
+	maxRafaga := globals.RafagaCPU[globals.ColaExec[0].PID]
+	maxIndex := 0
+
+	for i, pcb := range globals.ColaExec {
+		if globals.RafagaCPU[pcb.PID] > maxRafaga {
+			maxRafaga = globals.RafagaCPU[pcb.PID]
+			maxIndex = i
+		}
+	}
+
+	pcb := globals.ColaExec[maxIndex]
+	slog.Debug(fmt.Sprintf("Proceso %d movido de EXEC a READY por ser el de mayor rafaga", pcb.PID))
+	
+	return pcb
+
+}
+
+func EstaBlocked(pid int) bool {
+	globals.MutexBlocked.Lock()
+	defer globals.MutexBlocked.Unlock()
+	for _, p := range globals.ColaBlocked {
+		if p.PID == pid {
+			return true
+		}
+	}
+	return false
 }

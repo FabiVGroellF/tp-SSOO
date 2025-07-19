@@ -1,85 +1,63 @@
 package utils
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
+	"time"
 
-	"github.com/sisoputnfrba/tp-golang/io/globals"
-	"github.com/sisoputnfrba/tp-golang/utils/archivo1"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/io/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
-func InitConfiguracion(filepath string) *globals.Config {
-	// Inicializa la configuración del sistema
-	var Configuracion *globals.Config
-	
-	configFile, err := os.Open(filepath)
+func RegistrarIO(ip string, puerto int, nombreIO string) { // La IO envia sus datos al kernel para que la registre
+	url := fmt.Sprintf("http://%s:%d/registrarIO", ip, puerto) 
+	body, err := json.Marshal(globals_structs.DatosIO{
+		Nombre: nombreIO,
+		Ip: globals.IoConfig.Ip_io,
+		Puerto: globals.IoConfig.Port_io,
+	})
 	if err != nil {
-		log.Fatalf("Error al abrir el archivo de configuración: %v", err)
+		slog.Error(fmt.Sprintf("Error al codificar Datos de IO: %v", err))
+		os.Exit(1)
 	}
-	
-	defer configFile.Close()
-	decoder := json.NewDecoder(configFile)
-	decoder.Decode(&Configuracion)
-
-	return Configuracion
+	r := utils_globales.EnviarPostRequest(url, body)
+	defer r.Body.Close()
+	slog.Debug(fmt.Sprintf("Datos de IO enviados a %s:%d, status: %s", ip, puerto, r.Status))
 }
 
-func EnviarMensaje(ip string, puerto int, mensajeTXT string) {
-	// Crear el mensaje a enviar
-	mensaje := archivo1.Mensaje{Mensaje: mensajeTXT}
-	body, err := json.Marshal(mensaje)
+func IniciarIOEndpoint(w http.ResponseWriter, request *http.Request) {
+	decoder := json.NewDecoder(request.Body)
+	var trabajoIO globals_structs.TrabajoIO
+	err := decoder.Decode(&trabajoIO)
 	if err != nil {
-		log.Fatalf("Error al codificar el mensaje: %v", err)
-	}
-	
-	// Enviar el mensaje a la dirección IP y puerto especificados
-	url := fmt.Sprintf("http://%s:%v/recibir_mensaje", ip, puerto)
-	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
-	if err != nil {
-		log.Fatalf("Error al enviar el mensaje: %v", err)
-	}
-	defer response.Body.Close()
-
-	// Leer la respuesta del servidor
-	responseBody, err := io.ReadAll(response.Body)
-	if err != nil {
-		log.Fatalf("Error al leer la respuesta: %v", err)
+		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+		return
 	}
 
-	// Log de la respuesta
-	log.Printf("Mensaje enviado a %s:%v, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
+	go IniciarIO(trabajoIO)
+	w.WriteHeader(http.StatusOK)
 }
 
-/*func EnviarContactoInicial(ip string, puerto string, nombreIO string) {
-	// Crear el handshake inicial a enviar
-	handshake := archivo1.ContactoIOaK{
-		Nombre: nombreIO, 
-		Ip: globals.ClientConfig.Ip_io, 
-		Puerto: globals.ClientConfig.Port_io}
-	body, err := json.Marshal(handshake)
-	if err != nil {
-		log.Fatalf("Error al codificar el handshake inicial: %v", err)
-	}
+func IniciarIO(trabajoIO globals_structs.TrabajoIO){
+	slog.Info(fmt.Sprintf("Inicio de IO: ## PID: %d - Inicio de IO - Tiempo: %d", trabajoIO.PID, trabajoIO.Tiempo)) 
 	
-	// Enviar el handshake inicial a la dirección IP y puerto especificados
-	url := fmt.Sprintf("http://%s:%s/kernel/registrarIO", ip, puerto)
-	response, err := http.Post(url, "application/json", bytes.NewBuffer(body))
-	if err != nil {
-		log.Fatalf("Error al enviar el handshake inicial: %v", err)
-	}
-	defer response.Body.Close()
+	time.Sleep(time.Duration(trabajoIO.Tiempo) * time.Millisecond) 
 
-	// Leer la respuesta del servidor
-	responseBody, err := io.ReadAll(response.Body)
-	if err != nil {
-		log.Fatalf("Error al leer la respuesta: %v", err)
-	}
+	slog.Info(fmt.Sprintf("Finalización de IO: “## PID: %d - Fin de IO", trabajoIO.PID))
 
-	// Log de la respuesta
-	log.Printf("Mensaje enviado a %s:%s, respuesta: %s status: %s", ip, puerto, responseBody, response.Status)
-}*/
+	// Se avisa al kernel que el trabajo de IO ha finalizado
+	url := fmt.Sprintf("http://%s:%d/trabajo_io_finalizado", globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker)
+	body, err := json.Marshal(globals_structs.TrabajoIOFinalizado{
+		PID: trabajoIO.PID,
+		NombreIO: *globals.IoName,
+	})
+	if err != nil {
+		slog.Error(fmt.Sprintf("Error al codificar el trabajo de IO finalizado: %v", err))
+	}
+	r := utils_globales.EnviarPostRequest(url, body)
+	defer r.Body.Close()
+}

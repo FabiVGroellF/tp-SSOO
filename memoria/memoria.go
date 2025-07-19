@@ -1,23 +1,41 @@
 package main
 
 import (
+	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 
-	"github.com/sisoputnfrba/tp-golang/memoria/globals"
-	"github.com/sisoputnfrba/tp-golang/memoria/utils"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/utils"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
 func main() {
+	globals.MemoriaConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
+	utils_globales.ConfigurarLogger("memoria.log", globals.MemoriaConfig.Log_level)
 
-	globals.ClientConfig = utils.InitConfiguracion("./utils/config.json")
-	log.Println("Memoria escuchando en el puerto:", globals.ClientConfig.Port_memory)
+	globals.Memoria = make([]byte, globals.MemoriaConfig.Memory_size)
+	globals.Frames =  make([]byte, globals.MemoriaConfig.Memory_size/globals.MemoriaConfig.Page_size)
+
+	slog.Debug(fmt.Sprintf("Memoria escuchando en el puerto: %d", globals.MemoriaConfig.Port_memory))
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/recibir_mensaje", utils.RecibirMessage)
+	mux.HandleFunc("POST /recibir_mensaje", utils_globales.RecibirMessage)
+	mux.HandleFunc("GET /inicializar_proceso", utils.InicializarProceso)
+	mux.HandleFunc("GET /configuracion_paginacion", utils.GetConfiguracionPaginacion)
+	mux.HandleFunc("POST /obtener_marco", utils.ObtenerMarco)
+	mux.HandleFunc("POST /escribir", utils.EscribirEnMemoria)
+	mux.HandleFunc("GET /leer", utils.LeerDeMemoria)
+	mux.HandleFunc("GET /instruccion", utils.GetInstruccion)
+	mux.HandleFunc("POST /cargar_pseudocodigo", utils.CargarPseudocodigo)
+	mux.HandleFunc("GET /finalizar_proceso", utils.FinalizarProceso)
+	mux.HandleFunc("GET /dump_memory", utils.DumpMemory)
+	mux.HandleFunc("GET /mandar_a_swap", utils.MandarAswap)
+	mux.HandleFunc("GET /recuperar_de_swap", utils.RecuperarDeSwap)
 
-	puerto_memoria := ":" + strconv.Itoa(globals.ClientConfig.Port_memory)
+	puerto_memoria := ":" + strconv.Itoa(globals.MemoriaConfig.Port_memory)
 	err := http.ListenAndServe(puerto_memoria, mux)
 	
 	if err != nil {

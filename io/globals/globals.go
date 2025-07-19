@@ -9,4 +9,7 @@ type Config struct {
 	Log_level string `json:"log_level"`
 }
 
-var ClientConfig *Config
+var IoConfig *Config
+
+var IoName *string
+
