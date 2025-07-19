@@ -30,6 +30,7 @@ type PCB struct {
 	MT  map[string]int64 `json:"mt"`
 	CODE string		 `json:"code"` // PATH de Archivo de pseudocodigo
 	TAMANIO int		 `json:"size"` // TAMAÑO de proceso
+	CPUid int      `json:"cpu_id"` // ID de CPU asignada
 }
 
 var PID int = 0 // PID inicial
@@ -98,9 +99,11 @@ type CPUControl struct {
 type SJFStruct struct {
 	PID int
 	EstimacionAnterior float32
-	RafagaCPU int
+	RafagaCPU int64
 	EstimadoSiguiente float32
 }
 
 var SJFQueue map[int]SJFStruct
+
+var RafagaCPU map[int]int64
 	
