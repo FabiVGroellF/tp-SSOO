@@ -63,8 +63,11 @@ func signalHandler(ioName string) { // Maneja las señales de interrupción y fi
 
 		// Se envia notificación al kernel de que el IO se está desconectando
 		url := fmt.Sprintf("http://%s:%d/finalizar_io", globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker)
-		body, err := json.Marshal(globals_structs.IODesconectada{ // TODO Usar funcion ConvertirAJson
+		body, err := json.Marshal(globals_structs.DatosIO{
 			Nombre: ioName,
+			Ip: globals.IoConfig.Ip_io,
+			Puerto: globals.IoConfig.Port_io,
+			Ocupado: false, 
 		})
 		if err != nil {
 			slog.Error(fmt.Sprintf("Error al codificar la desconexión del IO: %v", err))

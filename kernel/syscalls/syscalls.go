@@ -31,6 +31,7 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 		globals.ColaSuspReady = globals.ColaSuspReady[1:]
 		globals.MutexSuspReady.Unlock()
 	} else {
+		globals.CanalColaReady <- 1
 		globals.MutexSuspReady.Unlock()
 	}
 
@@ -51,17 +52,22 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 // Syscalls de Entrada Salida
 
 func IO(name string, time int, cpuId int, pid int) {
-	globals.MutexIOsActivas.Lock()
-	defer globals.MutexIOsActivas.Unlock()
+	globals.MutexIOs.Lock()
+	defer globals.MutexIOs.Unlock()
+	// globals.MutexIOsActivas.Lock()
+	// defer globals.MutexIOsActivas.Unlock()
 
 	ioEncontrado := false
     var ioDevice globals_structs.DatosIO
     
     for _, io := range globals.IOsActivas {
-        if io.Nombre == name {
+		if io.Nombre == name {
             ioEncontrado = true
-            ioDevice = io
-            break  // Important: exit loop when found
+			if !io.Ocupado {
+				ioDevice = io
+				break
+			}
+			ioDevice = io
         }
     }
 
@@ -72,11 +78,18 @@ func IO(name string, time int, cpuId int, pid int) {
     }
     
     // Process the IO request
-    globals.MutexProcesosUsandoIO.Lock()
-	defer globals.MutexProcesosUsandoIO.Unlock()
-    if globals.ProcesosUsandoIO[name] == 0 {
+    // globals.MutexProcesosUsandoIO.Lock()
+	// defer globals.MutexProcesosUsandoIO.Unlock()
+    if globals.ProcesosUsandoIO[ioDevice.Puerto] == 0 {
         pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
-        globals.ProcesosUsandoIO[name] = pid
+        globals.ProcesosUsandoIO[ioDevice.Puerto] = pid
+
+		for i, io := range globals.IOsActivas {
+			if io.Puerto == ioDevice.Puerto {
+				globals.IOsActivas[i].Ocupado = true // Update the IO in the active list
+				break
+			}
+		}
         
         utils.CambiarExecABlocked(pcb, cpuId)
         
@@ -95,12 +108,12 @@ func IO(name string, time int, cpuId int, pid int) {
         // IO device is occupied, add to wait list
         slog.Info(fmt.Sprintf("## PID: %d - Agregado a la lista de espera del IO: %s", pid, name))
         pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
-        globals.MutexProcesosEsperandoIO.Lock()
+        //globals.MutexProcesosEsperandoIO.Lock()
         globals.ProcesosEsperandoIO[name] = append(globals.ProcesosEsperandoIO[name], globals_structs.TrabajoIO{
             PID:    pid,
             Tiempo: time,
         })
-        globals.MutexProcesosEsperandoIO.Unlock()
+        //globals.MutexProcesosEsperandoIO.Unlock()
         
         utils.CambiarExecABlocked(pcb, cpuId)
         
@@ -173,4 +186,9 @@ func Dump_memory(pid int) {
 	response := utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
 	//utils_globales.EnviarMensaje(utils.GetIpMemoria(), utils.GetPuertoMemoria(), "Dump de memoria solicitado")
+}
+
+func Exit_proceso_Bloqueado(){
+	pid := <-globals.CanalEXIT
+	EXIT(pid, -1, true) // Llamar a EXIT para el proceso que estaba bloqueado
 }

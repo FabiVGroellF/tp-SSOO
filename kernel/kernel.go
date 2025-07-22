@@ -6,11 +6,13 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+
 	//"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/endpoints"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/scheduler"
+	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
@@ -68,6 +70,6 @@ func IniciarPlanificadores(args []string) {
 	go scheduler.PlanificadorLargoPlazo()
 	go scheduler.PlanificadorCortoPlazo()
 	go scheduler.PlanificadorMedianoPlazo()
-	
+	go syscalls.Exit_proceso_Bloqueado()
 	
 }

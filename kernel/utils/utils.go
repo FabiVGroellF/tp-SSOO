@@ -197,32 +197,28 @@ func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU, sto
 
 func DesactivarIO(datosIo globals_structs.DatosIO) {
 	// Eliminar el IO de la lista de IOs activas
-	globals.MutexIOsActivas.Lock()
 	for i, io := range globals.IOsActivas {
-		if io.Nombre == datosIo.Nombre {
+		if io.Puerto == datosIo.Puerto {
 			globals.IOsActivas = append(globals.IOsActivas[:i], globals.IOsActivas[i+1:]...)
-			globals.MutexIOsActivas.Unlock()
 			break
 		}
 	}
-	globals.MutexProcesosEsperandoIO.Lock()
-	for globals.ProcesosEsperandoIO[datosIo.Nombre] != nil {
+
+	for len(globals.ProcesosEsperandoIO[datosIo.Nombre]) > 0 {
 		trabajo := globals.ProcesosEsperandoIO[datosIo.Nombre][0]
 		globals.ProcesosEsperandoIO[datosIo.Nombre] = globals.ProcesosEsperandoIO[datosIo.Nombre][1:]
 		CambiarProcesoBlockedAExit(trabajo.PID)
+		globals.CanalEXIT <- trabajo.PID
 		slog.Debug(fmt.Sprintf("Proceso %d cambiado a EXIT por desactivación de IO %s", trabajo.PID, datosIo.Nombre))
-		// TODO Mandar a EXIT
-		// Replace sincircular.MandarAExit with the correct function or remove it if unnecessary
-				// sincircular.MandarAExit(trabajo.PID, -1, false)
+		
 	}
-	globals.MutexProcesosEsperandoIO.Unlock()
 
 	log.Printf("IO desactivada correctamente: %s", datosIo.Nombre)
 }
 
 func BuscarIo(nombre string) (globals_structs.DatosIO, bool) {
 	for _, io := range globals.IOsActivas {
-		if io.Nombre == nombre {
+		if io.Nombre == nombre && !io.Ocupado {
 			return io, true
 		}
 	}
@@ -357,15 +353,18 @@ func FifoCortoPlazo() {
 
 func SjfCortoPlazo() {
 	for {
+		<-globals.CanalColaReady
 		globals.MutexCpusActivas.Lock()
 		globals.MutexReady.Lock()
 		if len(globals.ColaReady) > 0 && CpuOcupadas() {
 			// Ordenar la cola de READY por estimación SJF
+			globals.MutexSJFQueue.Lock()
 			for i := 0; i < len(globals.ColaReady); i++ {
 				// Calcular la rafaga SJF para cada proceso en la cola
 				CalcularRafagaSJF(globals.ColaReady[i].PID)
 			}
 			pcb := BuscarRafagaMasCorta()
+			globals.MutexSJFQueue.Unlock()
 			for i, p := range globals.ColaReady {
 				if p.PID == pcb.PID {
 					globals.ColaReady = append(globals.ColaReady[:i], globals.ColaReady[i+1:]...)
@@ -387,6 +386,7 @@ func SjfCortoPlazo() {
 
 func SrtCortoPlazo() {
 	for {
+		<-globals.CanalColaReady
 		globals.MutexCpusActivas.Lock()
 		globals.MutexReady.Lock()
 		if len(globals.ColaReady) > 0 {
@@ -519,8 +519,6 @@ func LiberarCpu(cpuId int) {
                 slog.Debug(fmt.Sprintf("CPU %d liberada", cpuId))
 				globals.MutexCpusActivas.Unlock()
 
-				// Notificar que la CPU ha finalizado un proceso
-				// globals.CanalCpuFinalizada <- true
                 return
             }
         }
@@ -548,7 +546,6 @@ func FinalizarProceso(pcb globals.PCB) {
 
 func CambiarExecABlocked(pcb globals.PCB, cpuId int) {
 	// Cambiar el estado del proceso a BLOCKED
-	// TODO CREAR UN TIMER PARA HACER QUE CAMBIE A SUSP.BLOCKED
 	globals.MutexExec.Lock()
 	for i, execPcb := range globals.ColaExec {
 		if execPcb.PID == pcb.PID {
@@ -561,6 +558,7 @@ func CambiarExecABlocked(pcb globals.PCB, cpuId int) {
 	globals.MutexBlocked.Lock()
 	globals.ColaBlocked = append(globals.ColaBlocked, pcb)
 	globals.MutexBlocked.Unlock()
+
 
 	LiberarCpu(cpuId)
 	if globals.KernelConfig.Scheduler_algorithm != "FIFO" {
@@ -666,6 +664,7 @@ func BuscarRafagaMasCorta() globals.PCB {
 
 func ActualizarRafagaCPU(pid int) {
 	// Actualizar la rafaga CPU del proceso en la cola SJF
+	globals.MutexSJFQueue.Lock()
 	ahora := time.Now().UnixMilli()
 	
     // Si existe un timestamp para el estado anterior, calculamos el tiempo transcurrido
@@ -673,7 +672,14 @@ func ActualizarRafagaCPU(pid int) {
         tiempoTranscurrido := ahora - timestamp
         // Sumamos el tiempo transcurrido a la métrica acumulada
         globals.RafagaCPU[pid] = tiempoTranscurrido
-    }
+		globals.SJFQueue[pid] = globals.SJFStruct{
+			PID: globals.SJFQueue[pid].PID,
+			EstimacionAnterior: globals.SJFQueue[pid].EstimadoSiguiente,
+			RafagaCPU: tiempoTranscurrido,
+			EstimadoSiguiente: globals.SJFQueue[pid].EstimadoSiguiente,	
+		}
+	}
+	globals.MutexSJFQueue.Unlock()
 }
 
 func BuscaRafagaMasLarga() globals.PCB{
@@ -704,4 +710,108 @@ func EstaBlocked(pid int) bool {
 		}
 	}
 	return false
+}
+
+// markIOAsUnoccupied marks the IO device as unoccupied
+func MarkIOAsUnoccupied(puertoIO int) {
+    for i, io := range globals.IOsActivas {
+        if io.Puerto == puertoIO {
+            globals.IOsActivas[i].Ocupado = false
+            break
+        }
+    }
+}
+
+// processNextJobInQueue processes the next job in the IO queue if any
+func ProcessNextJobInQueue(nombreIO string, puertoIO int) {
+    if len(globals.ProcesosEsperandoIO[nombreIO]) == 0 {
+        return
+    }
+
+    // Get the next process waiting for this IO
+    procesoSiguiente := globals.ProcesosEsperandoIO[nombreIO][0]
+    globals.ProcesosUsandoIO[puertoIO] = procesoSiguiente.PID
+
+    // Start IO operation for next process
+    io, encontrada := BuscarIo(nombreIO)
+    if encontrada {
+        url := fmt.Sprintf("http://%s:%d/iniciar_io", io.Ip, io.Puerto)
+        body, err := json.Marshal(globals_structs.TrabajoIO{
+            PID:    procesoSiguiente.PID,
+            Tiempo: procesoSiguiente.Tiempo,
+        })
+        if err != nil {
+            slog.Error(fmt.Sprintf("Error al codificar el trabajo de IO: %v", err))
+            return
+        }
+        
+        r:= utils_globales.EnviarPostRequest(url, body)
+        defer r.Body.Close()
+
+		// Mark IO as occupied
+		for i := range globals.IOsActivas {
+			if globals.IOsActivas[i].Puerto == puertoIO {
+				globals.IOsActivas[i].Ocupado = true
+				break
+			}
+		}
+
+        // Remove the process from the waiting queue
+        globals.ProcesosEsperandoIO[nombreIO] = globals.ProcesosEsperandoIO[nombreIO][1:]
+    } else {
+        CambiarProcesoBlockedAExit(procesoSiguiente.PID)
+    }
+}
+
+
+func MoveProcessToReady(pid int) {
+    // First check if process is in BLOCKED queue
+    globals.MutexBlocked.Lock()
+    for i, proceso := range globals.ColaBlocked {
+        if proceso.PID == pid {
+            // Remove from blocked queue
+            globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
+            globals.MutexBlocked.Unlock()
+            
+            // Register state change
+            pcb := RegistrarCambioEstado(pid, "BLOCKED", "READY")
+            
+            // Add to ready queue
+            globals.MutexReady.Lock()
+            globals.ColaReady = append(globals.ColaReady, pcb)
+            globals.MutexReady.Unlock()
+            
+            // Signal that there's a new process in READY
+            globals.CanalColaReady <- 1
+            
+            slog.Debug(fmt.Sprintf("## PID: %d moved from BLOCKED to READY", pid))
+            return
+        }
+    }
+    globals.MutexBlocked.Unlock()
+    
+    // If not found in BLOCKED, check SUSP.BLOCKED
+    globals.MutexSuspBlocked.Lock()
+    for i, proceso := range globals.ColaSuspBlocked {
+        if proceso.PID == pid {
+            // Remove from suspended blocked queue
+            globals.ColaSuspBlocked = append(globals.ColaSuspBlocked[:i], globals.ColaSuspBlocked[i+1:]...)
+            globals.MutexSuspBlocked.Unlock()
+            
+            // Register state change
+            pcb := RegistrarCambioEstado(pid, "SUSP.BLOCKED", "SUSP.READY")
+            
+            // Add to suspended ready queue
+            globals.MutexSuspReady.Lock()
+            globals.ColaSuspReady = append(globals.ColaSuspReady, pcb)
+            globals.MutexSuspReady.Unlock()
+            
+            slog.Debug(fmt.Sprintf("## PID: %d moved from SUSP.BLOCKED to SUSP.READY", pid))
+            return
+        }
+    }
+    globals.MutexSuspBlocked.Unlock()
+    
+    // Process not found in either queue
+	slog.Warn(fmt.Sprintf("## PID: %d no estaba BLOCKED ni SUSP.BLOCKED", pid))
 }

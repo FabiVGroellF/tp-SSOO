@@ -12,6 +12,7 @@ type DatosIO struct { //información que manda IO a Kernel en el contacto inicia
 	Nombre string `json:"nombre"` //primer caracter en mayúscula para hacerlos públicos, así distintos package puden usarlos
 	Ip     string `json:"ip_io"`
 	Puerto int `json:"port_io"`
+	Ocupado bool `json:"ocupado"` // Indica si el IO está ocupado o no
 }
 
 type DatosCPU struct { //información que manda CPU a Kernel en el contacto inicial
@@ -41,10 +42,13 @@ type SyscallRequest struct {
 type TrabajoIOFinalizado struct {
 	PID int `json:"pid"`
 	NombreIO string `json:"nombreIO"`
+	PuertoIO int `json:"puertoIO"` // Puerto del IO que finalizó
 }
 
 type IODesconectada struct {
 	Nombre string `json:"nombre"`
+	Puerto int `json:"puerto"`
+	Ip string `json:"ip"`
 }
 
 type TrabajoIO struct {

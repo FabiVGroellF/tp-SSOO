@@ -54,21 +54,20 @@ var MutexExec sync.Mutex
 var MutexBlocked sync.Mutex
 var MutexSuspReady sync.Mutex
 var MutexSuspBlocked sync.Mutex
+var MutexSJFQueue sync.Mutex
 // Mutex CPUs
 var MutexCPUsControl sync.Mutex
 var MutexCpusActivas sync.Mutex
 // Mutex procesos
 var MutexPCB sync.Mutex
-// TODO Usar mutex IO
-var MutexIOsActivas sync.Mutex
-var MutexProcesosUsandoIO sync.Mutex
-var MutexProcesosEsperandoIO sync.Mutex
+var MutexIOs sync.Mutex
 
 // Semaforos para sincronizacion
 var CanalColaNew = make(chan int, 1)
 var CanalColaReady = make(chan int)
 var CanalesCPUsControl = make(map[int]*CPUControl)
 var CanalProcesoFinalizado = make(chan bool, 10)
+var CanalEXIT = make(chan int)
 
 // Lista de procesos activos, contiene solo PID de los procesos TODO: BORRAR?
 var ProcesosActivos []PCB
@@ -78,7 +77,7 @@ var Procesos = make(map[int]PCB)
 
 // Administracion de IO
 var IOsActivas []globals_structs.DatosIO 
-var ProcesosUsandoIO = make(map[string]int)          
+var ProcesosUsandoIO = make(map[int]int)          
 var ProcesosEsperandoIO = make(map[string][]globals_structs.TrabajoIO)
 
 
