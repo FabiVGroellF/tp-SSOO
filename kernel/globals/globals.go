@@ -36,9 +36,6 @@ type PCB struct {
 var PID int = 0 // PID inicial
 var EstadoActualTimestamps = make(map[int]map[string]int64)
 
-// Lista de estados de un proceso
-var ListaDeEstados = [7]string{"NEW", "READY", "EXEC", "BLOCKED", "SUSP. READY", "SUSP. BLOCKED", "EXIT"}
-
 // Colas de cada estado, contienen solo PID de los procesos
 var ColaNew []PCB
 var ColaReady []PCB
