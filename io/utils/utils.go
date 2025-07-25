@@ -19,6 +19,7 @@ func RegistrarIO(ip string, puerto int, nombreIO string) { // La IO envia sus da
 		Nombre: nombreIO,
 		Ip: globals.IoConfig.Ip_io,
 		Puerto: globals.IoConfig.Port_io,
+		Ocupado: false, // Inicialmente el IO no está ocupado
 	})
 	if err != nil {
 		slog.Error(fmt.Sprintf("Error al codificar Datos de IO: %v", err))
@@ -54,6 +55,7 @@ func IniciarIO(trabajoIO globals_structs.TrabajoIO){
 	body, err := json.Marshal(globals_structs.TrabajoIOFinalizado{
 		PID: trabajoIO.PID,
 		NombreIO: *globals.IoName,
+		PuertoIO: globals.IoConfig.Port_io, // Enviar el puerto del IO que finalizó
 	})
 	if err != nil {
 		slog.Error(fmt.Sprintf("Error al codificar el trabajo de IO finalizado: %v", err))

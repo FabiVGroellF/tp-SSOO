@@ -3,20 +3,17 @@ package endpoints
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"log/slog"
 	"net/http"
 	"strconv"
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/sinCircular"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/globals_structs"
-	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
 func RegistrarIO(w http.ResponseWriter, request *http.Request) {
@@ -32,8 +29,13 @@ func RegistrarIO(w http.ResponseWriter, request *http.Request) {
 
 	slog.Debug(fmt.Sprintf("Datos IO recibidos: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto))
 
+	globals.MutexIOs.Lock()
 	globals.IOsActivas = append(globals.IOsActivas, datosIO)
-	globals.ProcesosUsandoIO[datosIO.Nombre] = 0
+	globals.MutexIOs.Unlock()
+
+	if len(globals.IOsActivas) > 1 {
+		globals.ProcesosUsandoIO[datosIO.Puerto] = 0
+	}
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("IO registrado correctamente"))
@@ -103,6 +105,8 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 //Este endpoint es el de que la io termina por una interrupcion o un kill
 func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 	// Leer el cuerpo de la solicitud
+	globals.MutexIOs.Lock()
+	defer globals.MutexIOs.Unlock()
 	decoder := json.NewDecoder(request.Body)
 	var datosIO globals_structs.DatosIO
 	err := decoder.Decode(&datosIO)
@@ -110,101 +114,47 @@ func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
 		return
 	}
-	globals.MutexProcesosUsandoIO.Lock()
-	pid := globals.ProcesosUsandoIO[datosIO.Nombre]
-	globals.MutexProcesosUsandoIO.Unlock()
+	//globals.MutexProcesosUsandoIO.Lock()
+	pid := globals.ProcesosUsandoIO[datosIO.Puerto]
+	//globals.MutexProcesosUsandoIO.Unlock()
 	if pid != 0 {
 		slog.Debug(fmt.Sprintf("El proceso %d está usando el IO %s, cambiando a EXIT", pid, datosIO.Nombre))
 		utils.CambiarProcesoBlockedAExit(pid)
-		sinCircular.MandarAExit(pid, -1, false) // Mandar a EXIT el proceso que estaba usando el IO
+		syscalls.EXIT(pid, -1, true) // Llamar a EXIT para el proceso que estaba usando el IO
 	}
 	utils.DesactivarIO(datosIO)
+	// TODO ESPERANDO IO
 
 	slog.Debug(fmt.Sprintf("Finalizando IO: Nombre: %s, IP: %s, Puerto: %d", datosIO.Nombre, datosIO.Ip, datosIO.Puerto))
 	w.WriteHeader(http.StatusOK)
 }
 
 func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
-	// Leer el cuerpo de la solicitud
-	decoder := json.NewDecoder(request.Body)
-	var trabajoIO globals_structs.TrabajoIOFinalizado
-	err := decoder.Decode(&trabajoIO)
-	if err != nil {
-		http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
-		return
-	}
+    globals.MutexIOs.Lock()
+    
 
-	slog.Info(fmt.Sprintf("## PID: %d finalizó IO y pasa a READY", trabajoIO.PID))
+    // Parse request
+    decoder := json.NewDecoder(request.Body)
+    var trabajoIO globals_structs.TrabajoIOFinalizado
+    err := decoder.Decode(&trabajoIO)
+    if err != nil {
+        http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
+        return
+    }
 
-	globals.MutexProcesosEsperandoIO.Lock()
-	if globals.ProcesosEsperandoIO[trabajoIO.NombreIO] != nil {
-		ProcesoSiguiente := globals.ProcesosEsperandoIO[trabajoIO.NombreIO][0]
-		io, encontrada := utils.BuscarIo(trabajoIO.NombreIO)
-		if encontrada {
-			url := fmt.Sprintf("http://%s:%d/iniciar_io", io.Ip, io.Puerto)
-			body, err := json.Marshal(globals_structs.TrabajoIO{
-				PID:    ProcesoSiguiente.PID,
-				Tiempo: ProcesoSiguiente.Tiempo,
-			})
-			if err != nil {
-				log.Fatalf("Error al codificar el trabajo de IO: %v", err)
-			}
-			r := utils_globales.EnviarPostRequest(url, body)
-			defer r.Body.Close()
+    // Mark IO as not occupied and clear process using it
+    utils.MarkIOAsUnoccupied(trabajoIO.PuertoIO)
+    globals.ProcesosUsandoIO[trabajoIO.PuertoIO] = 0
 
-			globals.ProcesosEsperandoIO[trabajoIO.NombreIO] = globals.ProcesosEsperandoIO[trabajoIO.NombreIO][1:]
-		} else {
-			utils.CambiarProcesoBlockedAExit(ProcesoSiguiente.PID)
-		}
-	}
-	globals.MutexProcesosEsperandoIO.Unlock()
+    slog.Info(fmt.Sprintf("## PID: %d finalizó IO y pasa a READY", trabajoIO.PID))
 
-	globals.MutexProcesosUsandoIO.Lock()
-	pid := globals.ProcesosUsandoIO[trabajoIO.NombreIO]
-	globals.ProcesosUsandoIO[trabajoIO.NombreIO] = 0
-	globals.MutexProcesosUsandoIO.Unlock()
+    // Process next job in queue if any
+    utils.ProcessNextJobInQueue(trabajoIO.NombreIO, trabajoIO.PuertoIO)
+	globals.MutexIOs.Unlock()
+    
+    // Move the finished process to the appropriate READY queue
+    utils.MoveProcessToReady(trabajoIO.PID)
 
-	estaBlocked := false
-	for i, proceso := range globals.ColaBlocked {
-		if proceso.PID == pid {
-			globals.MutexBlocked.Lock()
-			globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
-			globals.MutexBlocked.Unlock()
-
-			pcb := utils.RegistrarCambioEstado(pid, "BLOCKED", "READY")
-
-			globals.MutexReady.Lock()
-			globals.ColaReady = append(globals.ColaReady, pcb)
-			globals.MutexReady.Unlock()
-
-			globals.CanalColaReady <- 1 // Notificar que hay un nuevo proceso en READY
-
-			estaBlocked = true
-
-			break
-		}
-	}
-
-	if !estaBlocked {
-		globals.MutexSuspBlocked.Lock()
-		for i, proceso := range globals.ColaSuspBlocked {
-			if proceso.PID == pid {
-
-				
-				globals.ColaSuspBlocked = append(globals.ColaSuspBlocked[:i], globals.ColaSuspBlocked[i+1:]...)
-				
-
-				pcb := utils.RegistrarCambioEstado(pid, "SUSP.BLOCKED", "SUSP.READY")
-
-				globals.MutexSuspReady.Lock()
-				globals.ColaSuspReady = append(globals.ColaSuspReady, pcb)
-				globals.MutexSuspReady.Unlock()
-
-				break
-			}
-		}
-		globals.MutexSuspBlocked.Unlock()
-	}
-
-	w.WriteHeader(http.StatusOK)
+    w.WriteHeader(http.StatusOK)
 }
+

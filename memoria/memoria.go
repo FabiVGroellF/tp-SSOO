@@ -5,6 +5,7 @@ import (
 	"log"
 	"log/slog"
 	"net/http"
+	"os"
 	"strconv"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/memoria/globals"
@@ -15,6 +16,7 @@ import (
 func main() {
 	globals.MemoriaConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
 	utils_globales.ConfigurarLogger("memoria.log", globals.MemoriaConfig.Log_level)
+	limpiarSwap()
 
 	globals.Memoria = make([]byte, globals.MemoriaConfig.Memory_size)
 	globals.Frames =  make([]byte, globals.MemoriaConfig.Memory_size/globals.MemoriaConfig.Page_size)
@@ -41,4 +43,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("Error al iniciar el servidor: %v", err)
 	}
+}
+
+func limpiarSwap() {
+	err := os.Truncate(globals.MemoriaConfig.Swapfile_path, 0)
+	if err != nil {
+		slog.Error(fmt.Sprintf("Error al limpiar el archivo de swap: %v", err))
+		os.Exit(1)
+	}
+	slog.Debug("Archivo de swap limpiado correctamente")
 }
