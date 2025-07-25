@@ -44,12 +44,14 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 	globals.MutexNew.Unlock()
 
 	if globals.KernelConfig.Scheduler_algorithm != "FIFO" {
+		globals.MutexSJFQueue.Lock()
 		globals.SJFQueue[pcb.PID] = globals.SJFStruct{
 			PID: pcb.PID,
-			EstimacionAnterior: float32(globals.KernelConfig.Initial_estimate),
+			EstimacionAnterior: int64(globals.KernelConfig.Initial_estimate),
 			RafagaCPU: 0,
-			EstimadoSiguiente: float32(globals.KernelConfig.Initial_estimate),
+			EstimadoSiguiente: int64(globals.KernelConfig.Initial_estimate),
 		}
+		globals.MutexSJFQueue.Unlock()
 	}
 
 	globals.CanalColaNew <- 1 // Notifica que hay un nuevo proceso en la cola de NEW
@@ -256,41 +258,61 @@ func CambiarProcesoBlockedAExit(pid int) {
 
 func FifoLargoPlazo(){
 	for {
-		<-globals.CanalColaNew
-		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
-		// Process all available processes
-		for len(globals.ColaNew) > 0 || len(globals.ColaSuspReady) > 0 {
-			if len(globals.ColaSuspReady) == 0 {
-				globals.MutexNew.Lock()
-				if len(globals.ColaNew) > 0 {
-					cambiarNewAReady()
-					globals.MutexNew.Unlock()
-					globals.CanalColaReady <- 1
-				} else {
-					globals.MutexNew.Unlock()
-					break
-				}
-			} else {
-				CambiarSuspReadyAReady()
-			}
+        <-globals.CanalColaNew
+        slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+        
+        // Process all available processes
+        for {
+            // Check conditions with proper mutex protection
+            globals.MutexNew.Lock()
+            newNotEmpty := len(globals.ColaNew) > 0
+            globals.MutexNew.Unlock()
+            
+            globals.MutexSuspReady.Lock()
+            suspReadyNotEmpty := len(globals.ColaSuspReady) > 0
+            globals.MutexSuspReady.Unlock()
+            
+            // Exit the loop if both queues are empty
+            if !newNotEmpty && !suspReadyNotEmpty {
+                break
+            }
+            
+            if !suspReadyNotEmpty {
+                globals.MutexNew.Lock()
+                if len(globals.ColaNew) > 0 {
+                    cambiarNewAReady()
+                    globals.MutexNew.Unlock()
+                    globals.CanalColaReady <- 1
+                } else {
+                    globals.MutexNew.Unlock()
+                    break
+                }
+            } else {
+                CambiarSuspReadyAReady()
+            }
         }
-		// slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
-		// if len(globals.ColaSuspReady) == 0 {
-		// 	globals.MutexNew.Lock()
-		// 	if len(globals.ColaNew) > 0 {
-		// 		cambiarNewAReady()
-		// 		globals.MutexNew.Unlock()
-		// 	} else {
-		// 		globals.MutexNew.Unlock()
-		// 		slog.Debug("Planificador de Largo Plazo: Cola NEW vacía, esperando nuevos procesos")
-		// 	}
-		// } else {
-		// 	CambiarSuspReadyAReady()
-		// }
-		// slog.Debug("Planificador de Largo Plazo: No hay nuevos procesos en cola, esperando notificación")
-		// time.Sleep(300 * time.Millisecond) 
-		
-	}
+    }
+
+	// for {
+	// 	<-globals.CanalColaNew
+	// 	slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+	// 	// Process all available processes
+	// 	for len(globals.ColaNew) > 0 || len(globals.ColaSuspReady) > 0 {
+	// 		if len(globals.ColaSuspReady) == 0 {
+	// 			globals.MutexNew.Lock()
+	// 			if len(globals.ColaNew) > 0 {
+	// 				cambiarNewAReady()
+	// 				globals.MutexNew.Unlock()
+	// 				globals.CanalColaReady <- 1
+	// 			} else {
+	// 				globals.MutexNew.Unlock()
+	// 				break
+	// 			}
+	// 		} else {
+	// 			CambiarSuspReadyAReady()
+	// 		}
+    //     }
+	// }
 }
 
 func PmcpLargoPlazo(){
@@ -337,12 +359,9 @@ func FifoCortoPlazo() {
 		// <-globals.CanalCpuFinalizada 
 		globals.MutexCpusActivas.Lock()
 		globals.MutexReady.Lock()
-		if len(globals.ColaReady) > 0 && CpuOcupadas() {
+		if len(globals.ColaReady) > 0 && CpuDesocupadas() {
 			pcb := globals.ColaReady[0]
 			globals.ColaReady = globals.ColaReady[1:]
-			globals.MutexExec.Lock()
-			globals.ColaExec = append(globals.ColaExec, pcb)
-			globals.MutexExec.Unlock()
 			ejecutarProceso(pcb)
 			slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
 		}
@@ -356,7 +375,7 @@ func SjfCortoPlazo() {
 		<-globals.CanalColaReady
 		globals.MutexCpusActivas.Lock()
 		globals.MutexReady.Lock()
-		if len(globals.ColaReady) > 0 && CpuOcupadas() {
+		if len(globals.ColaReady) > 0 && CpuDesocupadas() {
 			// Ordenar la cola de READY por estimación SJF
 			globals.MutexSJFQueue.Lock()
 			for i := 0; i < len(globals.ColaReady); i++ {
@@ -371,15 +390,11 @@ func SjfCortoPlazo() {
 					break
 				}
 			}
-			globals.MutexExec.Lock()
-			globals.ColaExec = append(globals.ColaExec, pcb)
-			globals.MutexExec.Unlock()
 			ejecutarProceso(pcb)
 			slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
 		}
 		globals.MutexReady.Unlock()
 		globals.MutexCpusActivas.Unlock()
-		time.Sleep(5000 * time.Millisecond) // Espera antes de volver a verificar la cola de READY
 	}
 
 }
@@ -389,38 +404,57 @@ func SrtCortoPlazo() {
 		<-globals.CanalColaReady
 		globals.MutexCpusActivas.Lock()
 		globals.MutexReady.Lock()
+
+		globals.MutexExec.Lock()
+		if len(globals.ColaExec) > 0 {
+			for _,pcb := range globals.ColaExec {
+				ActualizarRafagaCPU(pcb.PID)
+			}
+		}
+		globals.MutexExec.Unlock()
+
 		if len(globals.ColaReady) > 0 {
 			// Ordenar la cola de READY por estimación SJF
+			// TODO MOVER CUANDO TERMINA EXEC
 			for i := 0; i < len(globals.ColaReady); i++ {
 				// Calcular la rafaga SJF para cada proceso en la cola
 				CalcularRafagaSJF(globals.ColaReady[i].PID)
 			}
 			pcb := BuscarRafagaMasCorta()
-			for i, p := range globals.ColaReady {
-				if p.PID == pcb.PID {
-					globals.ColaReady = append(globals.ColaReady[:i], globals.ColaReady[i+1:]...)
-					break
-				}
-			}
+			
 			// Verificar si las CPUs están ocupadas
-			if CpuOcupadas() {
-				pcb := BuscaRafagaMasLarga()
-				LiberarCpu(pcb.CPUid)
-				slog.Info(fmt.Sprintf("## PID: %d - Desalojado por algoritmo SJF/SR", pcb.PID))
+			if !CpuDesocupadas() {
+				pcbEXEC, tiempoRestante := BuscaRafagaMasLarga()
+
+				globals.MutexSJFQueue.Lock()
+                estimadoSiguiente := globals.SJFQueue[pcb.PID].EstimadoSiguiente
+                globals.MutexSJFQueue.Unlock()
+
+				if tiempoRestante > estimadoSiguiente {
+					// Desalojar el proceso de EXEC y moverlo a READY si el tiempo restante del proceso exec es mayor a la rafaga mas corta
+					DesalojarProceso(pcbEXEC, pcb)
+				} else {
+					slog.Debug(fmt.Sprintf("## PID: %d - No se desalojó, la rafaga es menor a la estimada", pcbEXEC.PID))
+				}
+			} else {
+
+				for i, p := range globals.ColaReady {
+					if p.PID == pcb.PID {
+						globals.ColaReady = append(globals.ColaReady[:i], globals.ColaReady[i+1:]...)
+						break
+					}
+				}
+
+				ejecutarProceso(pcb)
+				slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
 			}
-			globals.MutexExec.Lock()
-			globals.ColaExec = append(globals.ColaExec, pcb)
-			globals.MutexExec.Unlock()
-			ejecutarProceso(pcb)
-			slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
 		}
 		globals.MutexReady.Unlock()
 		globals.MutexCpusActivas.Unlock()
-		time.Sleep(5000 * time.Millisecond) // Espera antes de volver a verificar la cola de READY
 	}
 }
 
-func CpuOcupadas() bool {
+func CpuDesocupadas() bool {
 	if len(globals.CPUsActivas) == 0 {
 		slog.Debug("No hay CPUs activas disponibles")
 		return false
@@ -444,6 +478,10 @@ func ejecutarProceso(pcb globals.PCB) {
 	globals.MutexPCB.Lock()
 	globals.Procesos[pcb.PID] = pcb // Actualizar el PCB en el mapa global
 	globals.MutexPCB.Unlock()
+
+	globals.MutexExec.Lock()
+	globals.ColaExec = append(globals.ColaExec, pcb)
+	globals.MutexExec.Unlock()
 
 	globals.MutexCPUsControl.Lock()
     control := &globals.CPUControl{StopChan: make(chan bool, 1)}
@@ -539,8 +577,9 @@ func FinalizarProceso(pcb globals.PCB) {
 		slog.Error(fmt.Sprintf("Error al finalizar el proceso %d: %s", pcb.PID, response.Status))
 		os.Exit(1)
 	}
-
+	globals.MutexPCB.Lock()
 	delete(globals.Procesos, pcb.PID)
+	globals.MutexPCB.Unlock()
 	slog.Debug(fmt.Sprintf("Proceso %d finalizado y eliminado de la lista de procesos", pcb.PID))
 }
 
@@ -634,13 +673,14 @@ func CalcularRafagaSJF(pid int){
 	sjfProceso := globals.SJFQueue[pid]
 	estimacionSiguiente := alfa * float32(sjfProceso.RafagaCPU) + (1 - alfa) * float32(sjfProceso.EstimacionAnterior)
 
+	globals.MutexSJFQueue.Lock()
 	globals.SJFQueue[pid] = globals.SJFStruct{
 		PID: sjfProceso.PID,
 		EstimacionAnterior: sjfProceso.EstimadoSiguiente,
 		RafagaCPU: sjfProceso.RafagaCPU,
-		EstimadoSiguiente: estimacionSiguiente,
+		EstimadoSiguiente: int64(estimacionSiguiente),
 	}
-
+	globals.MutexSJFQueue.Unlock()
 }
 
 func CalcularRafagaSRT(){
@@ -649,6 +689,9 @@ func CalcularRafagaSRT(){
 
 func BuscarRafagaMasCorta() globals.PCB {
 	// Buscar el proceso con la rafaga mas corta en la cola de READY
+	globals.MutexSJFQueue.Lock()
+	defer globals.MutexSJFQueue.Unlock()
+
 	minRafaga := globals.SJFQueue[globals.ColaReady[0].PID].EstimadoSiguiente
 	minIndex := 0
 
@@ -670,11 +713,11 @@ func ActualizarRafagaCPU(pid int) {
     // Si existe un timestamp para el estado anterior, calculamos el tiempo transcurrido
     if timestamp, ok := globals.RafagaCPU[pid]; ok {
         tiempoTranscurrido := ahora - timestamp
+		globals.RafagaCPU[pid] = ahora // Actualizar el timestamp de la rafaga CPU
         // Sumamos el tiempo transcurrido a la métrica acumulada
-        globals.RafagaCPU[pid] = tiempoTranscurrido
 		globals.SJFQueue[pid] = globals.SJFStruct{
 			PID: globals.SJFQueue[pid].PID,
-			EstimacionAnterior: globals.SJFQueue[pid].EstimadoSiguiente,
+			EstimacionAnterior: globals.SJFQueue[pid].EstimacionAnterior,
 			RafagaCPU: tiempoTranscurrido,
 			EstimadoSiguiente: globals.SJFQueue[pid].EstimadoSiguiente,	
 		}
@@ -682,22 +725,35 @@ func ActualizarRafagaCPU(pid int) {
 	globals.MutexSJFQueue.Unlock()
 }
 
-func BuscaRafagaMasLarga() globals.PCB{
+func BuscaRafagaMasLarga() (globals.PCB, int64){
 	// Buscar el proceso con la rafaga mas larga en la cola de EXEC
-	maxRafaga := globals.RafagaCPU[globals.ColaExec[0].PID]
+	//maxRafaga := globals.RafagaCPU[globals.ColaExec[0].PID]
+	globals.MutexExec.Lock()
+	defer globals.MutexExec.Unlock()
+	if len(globals.ColaExec) == 0 {
+		slog.Warn("No hay procesos en EXEC para buscar la rafaga mas larga")
+		return globals.PCB{}, 0
+	}
+
+	globals.MutexSJFQueue.Lock()
+	tiempoRestante := globals.SJFQueue[globals.ColaExec[0].PID].EstimadoSiguiente - globals.SJFQueue[globals.ColaExec[0].PID].RafagaCPU
 	maxIndex := 0
 
 	for i, pcb := range globals.ColaExec {
-		if globals.RafagaCPU[pcb.PID] > maxRafaga {
-			maxRafaga = globals.RafagaCPU[pcb.PID]
+		tiempoRestanteNuevo := globals.SJFQueue[pcb.PID].EstimadoSiguiente - globals.SJFQueue[pcb.PID].RafagaCPU
+		if tiempoRestanteNuevo > tiempoRestante {
+			tiempoRestante = tiempoRestanteNuevo
 			maxIndex = i
 		}
 	}
+	globals.MutexSJFQueue.Unlock()
 
 	pcb := globals.ColaExec[maxIndex]
-	slog.Debug(fmt.Sprintf("Proceso %d movido de EXEC a READY por ser el de mayor rafaga", pcb.PID))
+	slog.Debug(fmt.Sprintf("Proceso %d en EXEC con la mayor rafaga", pcb.PID))
+
+	tiempoRestante = max(tiempoRestante, 0) // Asegurarse de que el tiempo restante no sea negativo
 	
-	return pcb
+	return pcb, tiempoRestante
 
 }
 
@@ -814,4 +870,40 @@ func MoveProcessToReady(pid int) {
     
     // Process not found in either queue
 	slog.Warn(fmt.Sprintf("## PID: %d no estaba BLOCKED ni SUSP.BLOCKED", pid))
+}
+
+func DesalojarProceso(pcbEXEC globals.PCB, reemplazo globals.PCB) {
+
+	// Desalojar el proceso en ejecución (pcbEXEC) 
+	RegistrarCambioEstado(pcbEXEC.PID, "EXEC", "READY")
+	globals.MutexExec.Lock()
+	LiberarCpu(pcbEXEC.CPUid)
+
+	for i, p := range globals.ColaExec {
+		if p.PID == pcbEXEC.PID {
+			globals.ColaExec = append(globals.ColaExec[:i], globals.ColaExec[i+1:]...)
+			break
+		}
+	}
+	
+	globals.MutexExec.Unlock()
+	slog.Info(fmt.Sprintf("## PID: %d - Desalojado por algoritmo SJF/SR", pcbEXEC.PID))
+
+	// Mover el proceso desalojado a READY
+	globals.ColaReady = append(globals.ColaReady, pcbEXEC)
+
+	for i, p := range globals.ColaReady {
+		if p.PID == reemplazo.PID {
+			globals.ColaReady = append(globals.ColaReady[:i], globals.ColaReady[i+1:]...)
+			break
+		}
+	}
+
+	RegistrarCambioEstado(reemplazo.PID, "READY", "EXEC")
+	// Ejecutar el proceso de reemplazo
+	globals.MutexExec.Lock()
+	globals.ColaExec = append(globals.ColaExec, reemplazo)
+	globals.MutexExec.Unlock()
+	ejecutarProceso(reemplazo)
+	slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", reemplazo.PID))
 }

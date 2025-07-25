@@ -14,6 +14,8 @@ import (
 
 func InicializarProceso(w http.ResponseWriter, request *http.Request) {
 	// Verifica si hay espacio suficiente en memoria para un nuevo proceso
+
+	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay)) // Simula el delay de memoria
 	tamanio_procesoSTR := request.URL.Query().Get("tamanio_proceso")
 	pid := request.URL.Query().Get("pid")
 	tamanio_proceso, err := strconv.Atoi(tamanio_procesoSTR)
@@ -54,6 +56,8 @@ func GetInstruccion(w http.ResponseWriter, r *http.Request) {
 
     pid, _ := strconv.Atoi(pidStr)
     pc, _ := strconv.Atoi(pcStr)
+
+	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay)) // Simula el delay de memoria
 
 	globals.MutexMetricas.Lock()
 	metricas := globals.MetricasPorProceso[pid]
@@ -205,6 +209,9 @@ func FinalizarProceso(w http.ResponseWriter, r *http.Request) {
 	// FUNCIÓN PARA FINALIZAR UN PROCESO
 	pidStr := r.URL.Query().Get("pid")
 	pid, err := strconv.Atoi(pidStr)
+
+	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay)) // Simula el delay de memoria
+
 	if err != nil {
 		http.Error(w, "PID inválido", http.StatusBadRequest)
 		return
@@ -238,6 +245,7 @@ func FinalizarProceso(w http.ResponseWriter, r *http.Request) {
 
 func DumpMemory(w http.ResponseWriter, r *http.Request) {
 	// FUNCIÓN PARA DUMP DE MEMORIA
+	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay)) // Simula el delay de memoria
 	
 	pidSTR := r.URL.Query().Get("pid")
 	pid, err := strconv.Atoi(pidSTR)
@@ -287,6 +295,8 @@ func DumpMemory(w http.ResponseWriter, r *http.Request) {
 func MandarAswap(w http.ResponseWriter, r *http.Request) {
 	// FUNCIÓN PARA MANDAR A SWAP
 	//TODO: SI EL TAMAÑO ES 0 OMITIR
+
+	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay)) // Simula el delay de memoria
 	pidStr := r.URL.Query().Get("pid")
 	pid, err := strconv.Atoi(pidStr)
 	if err != nil {
@@ -336,6 +346,8 @@ func RecuperarDeSwap(w http.ResponseWriter, r *http.Request) {
 	// FUNCIÓN PARA RECUPERAR UN PROCESO DE SWAP
 	pidStr := r.URL.Query().Get("pid")
 	pid, err := strconv.Atoi(pidStr)
+
+	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay)) // Simula el delay de memoria
 	if err != nil {
 		http.Error(w, "PID inválido", http.StatusBadRequest)
 		return

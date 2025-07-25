@@ -95,9 +95,9 @@ type CPUControl struct {
 
 type SJFStruct struct {
 	PID int
-	EstimacionAnterior float32
+	EstimacionAnterior int64
 	RafagaCPU int64
-	EstimadoSiguiente float32
+	EstimadoSiguiente int64
 }
 
 var SJFQueue = make(map[int]SJFStruct)
