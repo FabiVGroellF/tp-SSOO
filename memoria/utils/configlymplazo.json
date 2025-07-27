@@ -10,5 +10,5 @@
     "swap_delay": 3000,
     "log_level": "INFO",
     "dump_path": "./dump_files/",
-    "scripts_path": "../kernel"
+    "scripts_path": "../kernel/"
 }
