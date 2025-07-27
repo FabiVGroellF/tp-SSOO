@@ -50,7 +50,7 @@ func init_configuracion(args []string) string {
 	}
 	ioName := args[1]																							// Guardar el primer argumento como nombre del IO
 
-	configPath := "./utils/configIO1.json" 																		// Valor por defecto de la ruta del archivo de configuración
+	configPath := "./utils/config.json" 																		// Valor por defecto de la ruta del archivo de configuración
     if len(os.Args) > 2 {																						// Si se pasa la ruta al iniciar el modulo, actualizar el configPath
         configPath = os.Args[2]
     }
