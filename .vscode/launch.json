@@ -10,7 +10,16 @@
             "request": "launch",
             "mode": "debug",
             "program": "${workspaceFolder}/cpu",
-            "args": ["2"],
+            "args": ["1", "./utils/configcortoplazoCPU1.json"],
+            "cwd": "${workspaceFolder}/cpu"
+        },
+        {
+            "name": "CPU2",
+            "type": "go",
+            "request": "launch",
+            "mode": "debug",
+            "program": "${workspaceFolder}/cpu",
+            "args": ["2", "./utils/configcortoplazoCPU2.json"],
             "cwd": "${workspaceFolder}/cpu"
         },
         {
@@ -19,7 +28,9 @@
             "request": "launch",
             "mode": "debug",
             "program": "${workspaceFolder}/memoria",
-            "cwd": "${workspaceFolder}/memoria"
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}/memoria",
+            "buildFlags": "-race"
         },
         {
             "name": "Kernel",
@@ -27,8 +38,10 @@
             "request": "launch",
             "mode": "debug",
             "program": "${workspaceFolder}/kernel",
-            "args": ["test.txt", "400"],
-            "cwd": "${workspaceFolder}/kernel"
+            "console": "integratedTerminal",
+            "args": ["MEMORIA_BASE", "256"],
+            "cwd": "${workspaceFolder}/kernel",
+            "buildFlags": "-race"
         },
         {
             "name": "IO",
@@ -36,7 +49,38 @@
             "request": "launch",
             "mode": "debug",
             "program": "${workspaceFolder}/io",
-            "args": ["DISCO"],
+            "console": "integratedTerminal",
+            "args": ["DISCO", "./utils/configIO1.json"],
+            "cwd": "${workspaceFolder}/io"
+        },
+        {
+            "name": "IO2",
+            "type": "go",
+            "request": "launch",
+            "mode": "debug",
+            "program": "${workspaceFolder}/io",
+            "console": "integratedTerminal",
+            "args": ["DISCO", "./utils/configIO2.json"],
+            "cwd": "${workspaceFolder}/io"
+        },
+        {
+            "name": "IO3",
+            "type": "go",
+            "request": "launch",
+            "mode": "debug",
+            "program": "${workspaceFolder}/io",
+            "console": "integratedTerminal",
+            "args": ["DISCO", "./utils/configIO3.json"],
+            "cwd": "${workspaceFolder}/io"
+        },
+        {
+            "name": "IO4",
+            "type": "go",
+            "request": "launch",
+            "mode": "debug",
+            "program": "${workspaceFolder}/io",
+            "console": "integratedTerminal",
+            "args": ["DISCO", "./utils/configIO4.json"],
             "cwd": "${workspaceFolder}/io"
         }
     ]
