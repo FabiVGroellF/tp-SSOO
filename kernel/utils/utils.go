@@ -671,8 +671,6 @@ func CalcularRafagaSJF(pid int){
 	sjfProceso := globals.SJFQueue[pid]
 	estimacionSiguiente := alfa * float32(sjfProceso.RafagaCPU) + (1 - alfa) * float32(sjfProceso.EstimacionAnterior)
 
-	slog.Info(fmt.Sprintf("## PID: %d - Estimación Siguiente: %v, Rafaga de CPU anterior: %d", pid, estimacionSiguiente, sjfProceso.RafagaCPU))
-
 	globals.MutexSJFQueue.Lock()
 	globals.SJFQueue[pid] = globals.SJFStruct{
 		PID: sjfProceso.PID,
@@ -680,6 +678,7 @@ func CalcularRafagaSJF(pid int){
 		RafagaCPU: sjfProceso.RafagaCPU,
 		EstimadoSiguiente: int64(estimacionSiguiente),
 	}
+	slog.Info(fmt.Sprintf("## PID: %d - Estimacion Siguiente: %v, Rafaga de CPU anterior: %v, Estimacion Anterior: %v", pid, globals.SJFQueue[pid].EstimadoSiguiente, globals.SJFQueue[pid].RafagaCPU, globals.SJFQueue[pid].EstimacionAnterior))
 	globals.MutexSJFQueue.Unlock()
 }
 
