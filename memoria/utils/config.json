@@ -6,9 +6,9 @@
     "entries_per_page": 4,
     "number_of_levels": 5,
     "memory_delay": 2000,
-    "swapfile_path": "/swap/swapfile.bin",
+    "swapfile_path": "./swap/swapfile.bin",
     "swap_delay": 15000,
     "log_level": "INFO",
-    "dump_path": "/dump_files/",
+    "dump_path": "./dump_files/",
     "scripts_path": "../kernel"
 }
