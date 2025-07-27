@@ -43,6 +43,8 @@ func RegistrarIO(w http.ResponseWriter, request *http.Request) {
 
 func ConectarCPU(w http.ResponseWriter, request *http.Request){
 	// Leer el cuerpo de la solicitud
+	globals.MutexCpusActivas.Lock()
+	defer globals.MutexCpusActivas.Unlock()
 	decoder := json.NewDecoder(request.Body)
 	var datosCPU globals_structs.DatosCPU
 	err := decoder.Decode(&datosCPU)

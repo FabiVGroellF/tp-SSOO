@@ -65,7 +65,10 @@ func GetInstruccion(w http.ResponseWriter, r *http.Request) {
 	globals.MetricasPorProceso[pid] = metricas
 	globals.MutexMetricas.Unlock()
 
+	globals.MutexPseudocode.Lock()
     instrucciones, ok := globals.PseudocodeTable[pid]
+	globals.MutexPseudocode.Unlock()
+
     if !ok {
         http.Error(w, "PID no encontrado", http.StatusNotFound)
         return
@@ -99,7 +102,9 @@ func CargarPseudocodigo(w http.ResponseWriter, r *http.Request) {
 	}
 
     // Guardar instrucciones en la tabla
+	globals.MutexPseudocode.Lock()
 	globals.PseudocodeTable[req.PID] = instrucciones
+	globals.MutexPseudocode.Unlock()
 
     w.WriteHeader(http.StatusCreated)
 }
@@ -229,8 +234,11 @@ func FinalizarProceso(w http.ResponseWriter, r *http.Request) {
 	for _, marco := range marcos {
 		globals.Frames[marco] = 0 // Liberar el marco
 	}
-
+	
+	globals.MutexPseudocode.Lock()
 	delete(globals.PseudocodeTable, pid)
+	globals.MutexPseudocode.Unlock()
+
 	delete(globals.TablasDePaginasPorProceso, pid)
 
 	metricas := globals.MetricasPorProceso[pid]

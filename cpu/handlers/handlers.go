@@ -51,6 +51,7 @@ func (r ReadHandler) Ejecutar(pc int, pid int, nombre string, args []string) (in
 		return pc, fmt.Errorf("error al decodificar la respuesta de lectura")
 	}
 
+	//TODO Arreglar esto, ahora mismo esta mal pensando, porque lo que se lee puede ser una parte de una pagina
 	utils.InsertarPaginaACache(args[0], []byte(resp.Datos), direccion, pid)
 	slog.Info(fmt.Sprintf("PID: %d - Acción: Leer - Dirección Física: %s - Valor: %s", pid, args[2], resp.Datos))
 	return pc + 1, nil
