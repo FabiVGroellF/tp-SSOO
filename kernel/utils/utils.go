@@ -540,7 +540,7 @@ func LiberarCpu(cpuId int) {
 	defer globals.MutexCPUsControl.Unlock()
 	if control, ok := globals.CanalesCPUsControl[cpuId]; ok {
 		control.StopChan <- true
-		print(fmt.Sprintf("## PID: %d - Liberando CPU: %d\n", cpuId, cpuId))
+		slog.Info(fmt.Sprintf("## PID: %d - Saliendo de CPU: %d\n", cpuId, cpuId))
 		delete(globals.CanalesCPUsControl, cpuId) // Eliminar el canal de control de la CPU
 
 		globals.MutexCpusActivas.Lock()
