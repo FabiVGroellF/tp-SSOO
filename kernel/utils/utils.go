@@ -357,23 +357,22 @@ func FifoCortoPlazo() {
 	for {
 		<-globals.CanalColaReady
 		// <-globals.CanalCpuFinalizada 
-		globals.MutexCpusActivas.Lock()
 		globals.MutexReady.Lock()
 		if len(globals.ColaReady) > 0 && CpuDesocupadas() {
 			pcb := globals.ColaReady[0]
 			globals.ColaReady = globals.ColaReady[1:]
+			globals.MutexCpusActivas.Lock()
 			ejecutarProceso(pcb)
+			globals.MutexCpusActivas.Unlock()
 			slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
 		}
 		globals.MutexReady.Unlock()
-		globals.MutexCpusActivas.Unlock()
 	}
 }
 
 func SjfCortoPlazo() {
 	for {
 		<-globals.CanalColaReady
-		globals.MutexCpusActivas.Lock()
 		globals.MutexReady.Lock()
 		if len(globals.ColaReady) > 0 && CpuDesocupadas() {
 			// Ordenar la cola de READY por estimación SJF
@@ -389,11 +388,12 @@ func SjfCortoPlazo() {
 					break
 				}
 			}
+			globals.MutexCpusActivas.Lock()
 			ejecutarProceso(pcb)
+			globals.MutexCpusActivas.Unlock()
 			slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
 		}
 		globals.MutexReady.Unlock()
-		globals.MutexCpusActivas.Unlock()
 	}
 
 }
