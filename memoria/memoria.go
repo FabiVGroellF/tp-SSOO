@@ -14,7 +14,13 @@ import (
 )
 
 func main() {
-	globals.MemoriaConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
+	configPath := "./utils/config.json" // Valor por defecto
+
+    if len(os.Args) > 1 {
+        configPath = os.Args[1]
+    }
+
+	globals.MemoriaConfig = utils_globales.InitConfiguracion[globals.Config](configPath)
 	utils_globales.ConfigurarLogger("memoria.log", globals.MemoriaConfig.Log_level)
 	limpiarSwap()
 
@@ -38,6 +44,7 @@ func main() {
 	mux.HandleFunc("GET /recuperar_de_swap", utils.RecuperarDeSwap)
 
 	puerto_memoria := ":" + strconv.Itoa(globals.MemoriaConfig.Port_memory)
+	slog.Info("Memoria escuchando en el puerto: " + puerto_memoria)
 	err := http.ListenAndServe(puerto_memoria, mux)
 	
 	if err != nil {
