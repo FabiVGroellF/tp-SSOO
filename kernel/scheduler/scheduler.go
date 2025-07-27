@@ -1,8 +1,8 @@
 package scheduler
 
 import (
-	"log"
 	"log/slog"
+	"os"
 	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
@@ -12,25 +12,28 @@ import (
 
 
 func PlanificadorLargoPlazo() {
-	
-	if globals.KernelConfig.Ready_ingress_algorithm == "FIFO" {
+	switch globals.KernelConfig.Ready_ingress_algorithm {
+	case "FIFO":
 		utils.FifoLargoPlazo()
-	} else if globals.KernelConfig.Ready_ingress_algorithm == "PMCP" {
+	case "PMCP":
 		utils.PmcpLargoPlazo()
-	} else {
-		log.Fatal("Algoritmo de planificación no soportado")
+	default:
+		slog.Error("Algoritmo de planificación no soportado")
+		os.Exit(1)
 	}
 }
 
 func PlanificadorCortoPlazo() {
-	if globals.KernelConfig.Scheduler_algorithm == "FIFO" {
+	switch globals.KernelConfig.Scheduler_algorithm {
+	case "FIFO":
 		utils.FifoCortoPlazo()
-	} else if globals.KernelConfig.Scheduler_algorithm == "SJF" {
+	case "SJF":
 		utils.SjfCortoPlazo()
-	} else if globals.KernelConfig.Scheduler_algorithm == "SRT" {
+	case "SRT":
 		utils.SrtCortoPlazo()
-	} else {
+	default:
 		slog.Error("Algoritmo de planificación no soportado")
+		os.Exit(1)
 	}
 }
 

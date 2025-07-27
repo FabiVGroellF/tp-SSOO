@@ -425,7 +425,7 @@ func SrtCortoPlazo() {
                 globals.MutexSJFQueue.Unlock()
 
 				if tiempoRestante > estimadoSiguiente {
-					// Desalojar el proceso de EXEC y moverlo a READY si el tiempo restante del proceso exec es mayor a la rafaga mas corta
+					// Desalojar el proceso de EXEC y moverlo a READY si la rafaga restante del proceso en EXEC es mayor a la rafaga a ejecutar del proceso en READY
 					DesalojarProceso(pcbEXEC, pcb)
 				} else {
 					slog.Debug(fmt.Sprintf("## PID: %d - No se desalojó, la rafaga es menor a la estimada", pcbEXEC.PID))
@@ -444,6 +444,7 @@ func SrtCortoPlazo() {
 				slog.Debug(fmt.Sprintf("Planificador de Corto Plazo: Proceso %d movido de READY a EXEC", pcb.PID))
 			}
 		}
+
 		globals.MutexReady.Unlock()
 	}
 }
@@ -594,7 +595,6 @@ func CambiarExecABlocked(pcb globals.PCB, cpuId int) {
 	globals.ColaBlocked = append(globals.ColaBlocked, pcb)
 	globals.MutexBlocked.Unlock()
 
-
 	LiberarCpu(cpuId)
 	if globals.KernelConfig.Scheduler_algorithm != "FIFO" {
 		ActualizarRafagaCPU(pcb.PID)
@@ -671,7 +671,7 @@ func CalcularRafagaSJF(pid int){
 	sjfProceso := globals.SJFQueue[pid]
 	estimacionSiguiente := alfa * float32(sjfProceso.RafagaCPU) + (1 - alfa) * float32(sjfProceso.EstimacionAnterior)
 
-	slog.Info(fmt.Sprintf("## PID: %d - Estimación Siguiente: %f rafaga %d", pid, estimacionSiguiente, sjfProceso.RafagaCPU))
+	slog.Info(fmt.Sprintf("## PID: %d - Estimación Siguiente: %v rafaga %d", pid, estimacionSiguiente, sjfProceso.RafagaCPU))
 
 	globals.MutexSJFQueue.Lock()
 	globals.SJFQueue[pid] = globals.SJFStruct{
@@ -708,8 +708,8 @@ func BuscarRafagaMasCorta() globals.PCB {
 func ActualizarRafagaCPU(pid int) {
 	// Actualizar la rafaga CPU del proceso en la cola SJF
 	globals.MutexSJFQueue.Lock()
+
 	ahora := time.Now().UnixMilli()
-	
     // Si existe un timestamp para el estado anterior, calculamos el tiempo transcurrido
     if timestamp, ok := globals.RafagaCPU[pid]; ok {
         tiempoTranscurrido := ahora - timestamp
@@ -721,6 +721,7 @@ func ActualizarRafagaCPU(pid int) {
 			EstimadoSiguiente: globals.SJFQueue[pid].EstimadoSiguiente,	
 		}
 	}
+
 	globals.MutexSJFQueue.Unlock()
 }
 
@@ -749,12 +750,11 @@ func BuscaRafagaMasLarga() (globals.PCB, int64){
 
 	pcb := globals.ColaExec[maxIndex]
 	slog.Debug(fmt.Sprintf("Proceso %d en EXEC con la mayor rafaga", pcb.PID))
-	slog.Info(fmt.Sprintf("Tiempo restante para el proceso ejecutando %d: %d ms", pcb.PID, tiempoRestante))
 
 	tiempoRestante = max(tiempoRestante, 0) // Asegurarse de que el tiempo restante no sea negativo
+	slog.Info(fmt.Sprintf("## PID: %d - Rafaga por ejecutar: %d ms", pcb.PID, tiempoRestante))
 	
 	return pcb, tiempoRestante
-
 }
 
 func EstaBlocked(pid int) bool {
@@ -877,6 +877,7 @@ func DesalojarProceso(pcbEXEC globals.PCB, reemplazo globals.PCB) {
 	// Desalojar el proceso en ejecución (pcbEXEC) 
 	RegistrarCambioEstado(pcbEXEC.PID, "EXEC", "READY")
 	globals.MutexExec.Lock()
+
 	LiberarCpu(pcbEXEC.CPUid)
 
 	for i, p := range globals.ColaExec {
