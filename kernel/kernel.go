@@ -21,8 +21,8 @@ func main() {
 	// Inicializacion...
 	configPath := "./utils/config.json" // Valor por defecto
 
-    if len(os.Args) > 1 {
-        configPath = os.Args[1]
+    if len(os.Args) > 2 {
+        configPath = os.Args[3]
     }
 	
 	globals.KernelConfig = utils_globales.InitConfiguracion[globals.Config](configPath)
