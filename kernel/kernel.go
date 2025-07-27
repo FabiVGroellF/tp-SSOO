@@ -19,7 +19,13 @@ import (
 
 func main() {
 	// Inicializacion...
-	globals.KernelConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
+	configPath := "./utils/config.json" // Valor por defecto
+
+    if len(os.Args) > 1 {
+        configPath = os.Args[1]
+    }
+	
+	globals.KernelConfig = utils_globales.InitConfiguracion[globals.Config](configPath)
 	utils_globales.ConfigurarLogger("kernel.log", globals.KernelConfig.Log_level)
 	puerto_kernel := strconv.Itoa(globals.KernelConfig.Port_ker)
 	slog.Debug(fmt.Sprintf("Kernel escuchando en el puerto: %v", globals.KernelConfig.Port_ker))
@@ -39,6 +45,7 @@ func main() {
 	mux.HandleFunc("POST /finalizar_io", endpoints.FinalizarIO)
 	mux.HandleFunc("POST /trabajo_io_finalizado", endpoints.TrabajoIOFinalizado)
 
+	slog.Info("Kernel escuchando en el puerto: " + puerto_kernel)
 	err := http.ListenAndServe(":" + puerto_kernel, mux)
 	if err != nil {
 		slog.Error(fmt.Sprintf("Error al iniciar el servidor: %v", err))

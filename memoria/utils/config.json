@@ -5,10 +5,10 @@
     "page_size": 64,
     "entries_per_page": 4,
     "number_of_levels": 5,
-    "memory_delay": 2000,
+    "memory_delay": 1500,
     "swapfile_path": "./swap/swapfile.bin",
     "swap_delay": 15000,
-    "log_level": "INFO",
+    "log_level": "DEBUG",
     "dump_path": "./dump_files/",
     "scripts_path": "../kernel"
 }
