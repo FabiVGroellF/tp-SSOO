@@ -14,13 +14,7 @@ import (
 )
 
 func main() {
-	configPath := "./utils/config.json" // Valor por defecto
-
-	if len(os.Args) > 1 {
-        configPath = os.Args[1]
-    }
-
-	globals.MemoriaConfig = utils_globales.InitConfiguracion[globals.Config](configPath)
+	globals.MemoriaConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
 	utils_globales.ConfigurarLogger("memoria.log", globals.MemoriaConfig.Log_level)
 	limpiarSwap()
 
