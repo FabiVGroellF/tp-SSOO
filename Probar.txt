@@ -1,4 +1,0 @@
-1. Prender Memoria
-2. Prender Kernel
-3. Prender CPU
-4. Prender IO con un nombre cualquiera
