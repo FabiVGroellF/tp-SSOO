@@ -5,10 +5,10 @@
     "page_size": 64,
     "entries_per_page": 4,
     "number_of_levels": 5,
-    "memory_delay": 2000,
-    "swapfile_path": "/home/utnso/swapfile.bin",
+    "memory_delay": 1500,
+    "swapfile_path": "./swap/swapfile.bin",
     "swap_delay": 15000,
     "log_level": "DEBUG",
-    "dump_path": "/home/utnso/dump_files/",
-    "scripts_path": "/home/utnso/tp's/TP/tp-2025-1c-RAMFM/kernel"
+    "dump_path": "./dump_files/",
+    "scripts_path": "../kernel/"
 }

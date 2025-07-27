@@ -1,0 +1,7 @@
+{
+    "port_io":8086,
+    "ip_io":"192.168.100.23",
+    "ip_kernel":"192.168.100.23",
+    "port_kernel":8080,
+    "log_level":"INFO"
+}
