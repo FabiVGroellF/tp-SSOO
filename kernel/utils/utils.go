@@ -59,18 +59,16 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 }
 
 
-func InicializarProceso(pcb globals.PCB) {
-	// Inicializar la cola de NEW TODO: SEMAFOROS
+func HayEspacioEnMemoria(pcb globals.PCB) bool{
 	// TODO REVISAR EN MEMORIA ESPACIO CUANDO ES IGUAL AL LIMITE
 	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d&pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO, pcb.PID)
 	
 	response:= utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		<-globals.CanalProcesoFinalizado 
-		InicializarProceso(pcb) 
+	if response.StatusCode != http.StatusOK { 
+		return false 
 	} else  {
-		CargarCodigo(pcb)
+		return true
 	} 
 }
 
@@ -85,14 +83,6 @@ func CpuExiste(id int) bool {
 
 
 func CargarCodigo(pcb globals.PCB) {
-
-	// CODIGO PARA CARGAR EL PSEUDOCODIGO DESDE UN ARCHIVO A MEMORIA
-	// instrucciones, err := parsearArchivoPseudocodigo(pcb.CODE)
-    // if err != nil {
-	// 	log.Printf("Error al parsear el archivo de pseudocódigo: %v", err)
-	// 	fmt.Println("error al leer el archivo")
-	// 	return 
-    // }
 	payload := globals.PseudocodigoRequest{
         PID:           pcb.PID,
         NombreProceso: pcb.CODE,
@@ -119,9 +109,7 @@ func CargarCodigo(pcb globals.PCB) {
     slog.Debug("Pseudocódigo enviado correctamente a Memoria")
 }
 
-
 func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU, stopChan chan bool) {
-
 	for {
 		select {
 			case <-stopChan:
@@ -272,7 +260,20 @@ func FifoLargoPlazo(){
             
             if !suspReadyNotEmpty {
                 if newNotEmpty {
-                    cambiarNewAReady()
+                    globals.MutexNew.Lock()
+                    pcb := globals.ColaNew[0]
+                    globals.MutexNew.Unlock()
+
+                    // Preguntar a memoria si hay espacio
+                    if HayEspacioEnMemoria(pcb) {
+                        cambiarNewAReady(pcb)
+						CargarCodigo(pcb)
+                    } else {
+                        // Esperar a que finalice un proceso para reintentar
+                        slog.Info("No hay suficiente espacio en memoria, esperando que finalice un proceso")
+                        <-globals.CanalProcesoFinalizado // Canal que se notifica cuando finaliza un proceso
+                        continue // Reintentar
+                    }
                 } else {
                     break
                 }
@@ -281,60 +282,59 @@ func FifoLargoPlazo(){
             }
         }
     }
-
-	// for {
-	// 	<-globals.CanalColaNew
-	// 	slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
-	// 	// Process all available processes
-	// 	for len(globals.ColaNew) > 0 || len(globals.ColaSuspReady) > 0 {
-	// 		if len(globals.ColaSuspReady) == 0 {
-	// 			globals.MutexNew.Lock()
-	// 			if len(globals.ColaNew) > 0 {
-	// 				cambiarNewAReady()
-	// 				globals.MutexNew.Unlock()
-	// 				globals.CanalColaReady <- 1
-	// 			} else {
-	// 				globals.MutexNew.Unlock()
-	// 				break
-	// 			}
-	// 		} else {
-	// 			CambiarSuspReadyAReady()
-	// 		}
-    //     }
-	// }
 }
 
 func PmcpLargoPlazo(){
 	for {
+		// Espera a que haya procesos en la cola de NEW
+		<-globals.CanalColaNew
+		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+
 		sort.Slice(globals.ColaNew, func(i, j int) bool {
 			return globals.ColaNew[i].TAMANIO < globals.ColaNew[j].TAMANIO
 		})
-		globals.MutexNew.Lock()
-		// Espera a que haya procesos en la cola de NEW
-		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
-		if len(globals.ColaNew) > 0 {
-			cambiarNewAReady()
-			globals.MutexNew.Unlock()
-		} else {
-			globals.MutexNew.Unlock()
-			slog.Debug("Planificador de Largo Plazo: Cola NEW vacía, esperando nuevos procesos")
-			colaNewConProcesos := <- globals.CanalColaNew
-			if colaNewConProcesos == 1 {
-				slog.Debug("Planificador de Largo Plazo: Notificación recibida, procesando nuevos procesos")
-				continue // Vuelve al inicio del ciclo para procesar la cola NEW
-			}
-		}
+		
+		// Check conditions with proper mutex protection
+        globals.MutexNew.Lock()
+        newNotEmpty := len(globals.ColaNew) > 0
+        globals.MutexNew.Unlock()
+            
+        globals.MutexSuspReady.Lock()
+        suspReadyNotEmpty := len(globals.ColaSuspReady) > 0
+        globals.MutexSuspReady.Unlock()
+            
+        // Exit the loop if both queues are empty
+        if !newNotEmpty && !suspReadyNotEmpty {
+            break
+        }
+
+		if !suspReadyNotEmpty {
+            if newNotEmpty {
+                globals.MutexNew.Lock()
+                pcb := globals.ColaNew[0]
+                globals.MutexNew.Unlock()
+
+                // Preguntar a memoria si hay espacio
+                if HayEspacioEnMemoria(pcb) {
+                    cambiarNewAReady(pcb)
+					CargarCodigo(pcb)
+                } else {
+                    // Esperar a que finalice un proceso para reintentar
+                    slog.Debug("No hay espacio en memoria, esperando que finalice un proceso")
+                    <-globals.CanalProcesoFinalizado // Canal que se notifica cuando finaliza un proceso
+                    continue // Reintentar
+                }
+            } else {
+                break
+            }
+        } else {
+            CambiarSuspReadyAReady()
+        }
 	}
 }
 
-func cambiarNewAReady(){
-	globals.MutexNew.Lock()
-	pcb := globals.ColaNew[0]
-	globals.ColaNew = globals.ColaNew[1:]
-	globals.MutexNew.Unlock()
-
+func cambiarNewAReady(pcb globals.PCB) {
 	globals.MutexReady.Lock()
-	InicializarProceso(pcb)
 	pcb = RegistrarCambioEstado(pcb.PID, "NEW", "READY")
 	globals.ColaReady = append(globals.ColaReady, pcb)
 	globals.MutexReady.Unlock()
