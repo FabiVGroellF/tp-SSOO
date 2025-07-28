@@ -61,24 +61,16 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 
 func InicializarProceso(pcb globals.PCB) {
 	// Inicializar la cola de NEW TODO: SEMAFOROS
-	MemoriaLibre := preguntarMemoria(pcb)
-
-	if MemoriaLibre {
-		CargarCodigo(pcb)
-	}
-	
-}
-
-func preguntarMemoria(pcb globals.PCB) bool{
 	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d&pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO, pcb.PID)
 	
 	response:= utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		<-globals.CanalProcesoFinalizado 
-		return preguntarMemoria(pcb) 
-	}
-	return true 
+		InicializarProceso(pcb) 
+	} else  {
+		CargarCodigo(pcb)
+	} 
 }
 
 func CpuExiste(id int) bool {
@@ -278,13 +270,9 @@ func FifoLargoPlazo(){
             }
             
             if !suspReadyNotEmpty {
-                globals.MutexNew.Lock()
-                if len(globals.ColaNew) > 0 {
+                if newNotEmpty {
                     cambiarNewAReady()
-                    globals.MutexNew.Unlock()
-                    globals.CanalColaReady <- 1
                 } else {
-                    globals.MutexNew.Unlock()
                     break
                 }
             } else {
@@ -339,15 +327,17 @@ func PmcpLargoPlazo(){
 }
 
 func cambiarNewAReady(){
+	globals.MutexNew.Lock()
 	pcb := globals.ColaNew[0]
 	globals.ColaNew = globals.ColaNew[1:]
+	globals.MutexNew.Unlock()
 
 	globals.MutexReady.Lock()
 	InicializarProceso(pcb)
 	pcb = RegistrarCambioEstado(pcb.PID, "NEW", "READY")
 	globals.ColaReady = append(globals.ColaReady, pcb)
-	globals.CanalColaReady <- 1 // Notificar que hay un nuevo proceso en READY
 	globals.MutexReady.Unlock()
+	globals.CanalColaReady <- 1 
 
 	slog.Debug(fmt.Sprintf("Proceso %d movido de NEW a READY", pcb.PID))
 }
