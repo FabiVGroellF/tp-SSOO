@@ -60,7 +60,6 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 
 
 func HayEspacioEnMemoria(pcb globals.PCB) bool{
-	// TODO REVISAR EN MEMORIA ESPACIO CUANDO ES IGUAL AL LIMITE
 	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d&pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO, pcb.PID)
 	
 	response:= utils_globales.EnviarGetRequest(url)
@@ -317,7 +316,6 @@ func PmcpLargoPlazo(){
                 // Preguntar a memoria si hay espacio
                 if HayEspacioEnMemoria(pcb) {
                     cambiarNewAReady(pcb)
-					CargarCodigo(pcb)
                 } else {
                     // Esperar a que finalice un proceso para reintentar
                     slog.Debug("No hay espacio en memoria, esperando que finalice un proceso")
@@ -338,6 +336,7 @@ func cambiarNewAReady(pcb globals.PCB) {
 	pcb = RegistrarCambioEstado(pcb.PID, "NEW", "READY")
 	globals.ColaReady = append(globals.ColaReady, pcb)
 	globals.MutexReady.Unlock()
+	CargarCodigo(pcb)
 	globals.CanalColaReady <- 1 
 
 	slog.Debug(fmt.Sprintf("Proceso %d movido de NEW a READY", pcb.PID))
