@@ -3,7 +3,6 @@ package scheduler
 import (
 	"log/slog"
 	"os"
-	"time"
 
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/utils"
@@ -39,6 +38,7 @@ func PlanificadorCortoPlazo() {
 
 func PlanificadorMedianoPlazo() {
 	for {
+		<- globals.CanalColaReady
 		if len(globals.ColaSuspReady) > 0 {
 			globals.MutexNew.Lock()
 
@@ -50,6 +50,5 @@ func PlanificadorMedianoPlazo() {
 
 			globals.CanalColaReady <- 1 // Notificar que hay un nuevo proceso en READY
 		}
-		time.Sleep(500 * time.Millisecond)
 	}
 }

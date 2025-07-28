@@ -83,7 +83,7 @@ func IO(name string, time int, cpuId int, pid int) {
     }
 
 	if !ioEncontrado {
-        slog.Error(fmt.Sprintf("## PID: %d - Error: No existe un IO con el nombre %s", pid, name))
+        slog.Warn(fmt.Sprintf("## PID: %d - WARNING: No existe un IO con el nombre %s", pid, name))
         EXIT(pid, cpuId, false)
         return
     }
@@ -135,20 +135,7 @@ func IO(name string, time int, cpuId int, pid int) {
     }
 }
 
-// Para la utilización de estos módulos existirá la syscall “IO” que recibirá dos parámetros:
-// el nombre de la entrada/salida a usar y la cantidad de milisegundos que deberá usarla.
-
-// milis := trabajo.Tiempo.Milliseconds()
-/* type TrabajoIO struct {
-    PID    int   `json:"pid"`
-    Tiempo int64 `json:"tiempo"` // milisegundos
-} */
-
-/* trabajo := TrabajoIO{
-    PID: 123,
-    Tiempo: duracion.Milliseconds(),
-} */
-
+//TODO BLOQUEAR PROCESO EN DUMP
 func Dump_memory(pid int) {
 	// Enviar un mensaje a memoria para que realice un dump de la memoria
 	url := fmt.Sprintf("http://%s:%d/dump_memory?pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pid)

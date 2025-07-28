@@ -342,10 +342,9 @@ func cambiarNewAReady(){
 	pcb := globals.ColaNew[0]
 	globals.ColaNew = globals.ColaNew[1:]
 
-	pcb = RegistrarCambioEstado(pcb.PID, "NEW", "READY")
-
 	globals.MutexReady.Lock()
 	InicializarProceso(pcb)
+	pcb = RegistrarCambioEstado(pcb.PID, "NEW", "READY")
 	globals.ColaReady = append(globals.ColaReady, pcb)
 	globals.CanalColaReady <- 1 // Notificar que hay un nuevo proceso en READY
 	globals.MutexReady.Unlock()
@@ -595,6 +594,11 @@ func CambiarExecABlocked(pcb globals.PCB, cpuId int) {
 	globals.ColaBlocked = append(globals.ColaBlocked, pcb)
 	globals.MutexBlocked.Unlock()
 
+	globals.MutexBlockedControl.Lock()
+    control := &globals.BlockedControl{StopChan: make(chan bool)}
+    globals.CanalesBlockedControl[pcb.PID] = control
+    globals.MutexBlockedControl.Unlock()
+
 	LiberarCpu(cpuId)
 	if globals.KernelConfig.Scheduler_algorithm != "FIFO" {
 		ActualizarRafagaCPU(pcb.PID)
@@ -606,22 +610,30 @@ func CambiarExecABlocked(pcb globals.PCB, cpuId int) {
 func VerificarTiempoSuspension(pid int) {
 	// Espera el tiempo especificado y luego cambia el estado del proceso
 	time.Sleep(time.Duration(globals.KernelConfig.Suspension_time) * time.Millisecond)
-	
-	// TODO CANAL QUE LO CIERRA DESPUES DE SALIR DE BLOCKED
-	globals.MutexBlocked.Lock()
-	for i, proceso := range globals.ColaBlocked {
-		if proceso.PID == pid {
-			
-			globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
-			
-			SuspenderProceso(proceso)
 
-			globals.MutexBlocked.Unlock()
-			return
+	globals.MutexBlockedControl.Lock()
+	defer globals.MutexBlockedControl.Unlock()
+
+	select {
+	case <-globals.CanalesBlockedControl[pid].StopChan:
+		slog.Debug(fmt.Sprintf("Proceso %d paso a READY antes de completar el tiempo de suspensión", pid))
+		return 
+	default:
+		globals.MutexBlocked.Lock()
+		for i, proceso := range globals.ColaBlocked {
+			if proceso.PID == pid {
+				
+				globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
+				
+				SuspenderProceso(proceso)
+
+				globals.MutexBlocked.Unlock()
+				return
+			}
 		}
+		globals.MutexBlocked.Unlock()
+		slog.Debug(fmt.Sprintf("Proceso %d no encontrado en la cola de BLOCKED para cambiar a SUSP.BLOCKED", pid))
 	}
-	globals.MutexBlocked.Unlock()
-	slog.Debug(fmt.Sprintf("Proceso %d no encontrado en la cola de BLOCKED para cambiar a SUSP.BLOCKED", pid))
 }
 
 func SuspenderProceso(pcb globals.PCB) {
@@ -860,6 +872,9 @@ func MoveProcessToReady(pid int) {
             globals.MutexSuspReady.Lock()
             globals.ColaSuspReady = append(globals.ColaSuspReady, pcb)
             globals.MutexSuspReady.Unlock()
+
+			// Signal that there's a new process in SUSP.READY
+			globals.CanalColaSuspReady <- 1
             
             slog.Debug(fmt.Sprintf("## PID: %d moved from SUSP.BLOCKED to SUSP.READY", pid))
             return

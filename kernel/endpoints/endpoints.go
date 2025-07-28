@@ -133,7 +133,6 @@ func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 
 func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
     globals.MutexIOs.Lock()
-    
 
     // Parse request
     decoder := json.NewDecoder(request.Body)
@@ -143,6 +142,10 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
         http.Error(w, "Error al leer el cuerpo de la solicitud", http.StatusBadRequest)
         return
     }
+
+	globals.MutexBlockedControl.Lock()
+	globals.CanalesBlockedControl[trabajoIO.PID].StopChan <- true // Stop the blocked control for this PID
+	globals.MutexBlockedControl.Unlock()
 
     // Mark IO as not occupied and clear process using it
     utils.MarkIOAsUnoccupied(trabajoIO.PuertoIO)
