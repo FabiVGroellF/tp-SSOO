@@ -563,7 +563,7 @@ func FinalizarProceso(pcb globals.PCB) {
 	slog.Debug(fmt.Sprintf("Proceso %d finalizado y eliminado de la lista de procesos", pcb.PID))
 }
 
-func CambiarExecABlocked(pcb globals.PCB, cpuId int) {
+func CambiarExecABlocked(pcb globals.PCB, cpuId int) chan bool{
 	// Cambiar el estado del proceso a BLOCKED
 	globals.MutexExec.Lock()
 	for i, execPcb := range globals.ColaExec {
@@ -589,9 +589,11 @@ func CambiarExecABlocked(pcb globals.PCB, cpuId int) {
 		CalcularRafagaSJF(pcb.PID)
 	}
 	slog.Debug(fmt.Sprintf("Proceso %d cambiado a BLOCKED", pcb.PID))
+
+	return control.StopChan
 }
 
-func VerificarTiempoSuspension(pid int) {
+func VerificarTiempoSuspension(pid int, stopchan chan bool) {
 	// Espera el tiempo especificado y luego cambia el estado del proceso
 	time.Sleep(time.Duration(globals.KernelConfig.Suspension_time) * time.Millisecond)
 
@@ -599,7 +601,7 @@ func VerificarTiempoSuspension(pid int) {
 	defer globals.MutexBlockedControl.Unlock()
 
 	select {
-	case <-globals.CanalesBlockedControl[pid].StopChan:
+	case <-stopchan:
 		slog.Debug(fmt.Sprintf("Proceso %d paso a READY antes de completar el tiempo de suspensión", pid))
 		return 
 	default:
