@@ -238,48 +238,37 @@ func CambiarProcesoBlockedAExit(pid int) {
 
 func FifoLargoPlazo(){
 	for {
-        <-globals.CanalColaNew
+        <-globals.CanalColaNew																				// Este canal activa el planificador
         slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
         
-        // Process all available processes
-        for {
-            // Check conditions with proper mutex protection
-            globals.MutexNew.Lock()
-            newNotEmpty := len(globals.ColaNew) > 0
-            globals.MutexNew.Unlock()
-            
-            globals.MutexSuspReady.Lock()
-            suspReadyNotEmpty := len(globals.ColaSuspReady) > 0
-            globals.MutexSuspReady.Unlock()
-            
-            // Exit the loop if both queues are empty
-            if !newNotEmpty && !suspReadyNotEmpty {
-                break
-            }
-            
-            if !suspReadyNotEmpty {
-                if newNotEmpty {
-                    globals.MutexNew.Lock()
-                    pcb := globals.ColaNew[0]
-                    globals.MutexNew.Unlock()
+        globals.MutexNew.Lock()
+		newNotEmpty := len(globals.ColaNew) > 0																// Se verifica si hay procesos en la cola de NEW
+		globals.MutexNew.Unlock()
+		
+		globals.MutexSuspReady.Lock()
+		suspReadyNotEmpty := len(globals.ColaSuspReady) > 0													// Se verifica si hay procesos en la cola de SUSP.READY
+		globals.MutexSuspReady.Unlock()
+		
+		if !suspReadyNotEmpty {
+			if newNotEmpty {
+				globals.MutexNew.Lock()
+				pcb := globals.ColaNew[0]																	// Se obtiene el primer proceso de la cola de NEW
+				globals.MutexNew.Unlock()
 
-                    // Preguntar a memoria si hay espacio
-                    if HayEspacioEnMemoria(pcb) {
-                        cambiarNewAReady(pcb)
-						CargarCodigo(pcb)
-                    } else {
-                        // Esperar a que finalice un proceso para reintentar
-                        slog.Info("No hay suficiente espacio en memoria, esperando que finalice un proceso")
-                        <-globals.CanalProcesoFinalizado // Canal que se notifica cuando finaliza un proceso
-                        continue // Reintentar
-                    }
-                } else {
-                    break
-                }
-            } else {
-                CambiarSuspReadyAReady()
-            }
-        }
+				if HayEspacioEnMemoria(pcb) {															    // Se verifica si hay espacio en memoria para el proceso
+					cambiarNewAReady(pcb)																	// Solo se cambia a Ready si hay espacio en memoria
+					globals.CanalColaReady <- 1																// Notificar que hay un nuevo proceso en la cola de READY
+				} else {
+					slog.Info("No hay suficiente espacio en memoria, esperando que finalice un proceso")
+					go func() {
+						<-globals.CanalProcesoFinalizado													// Esperar a que finalice un proceso
+						globals.CanalColaNew <- 1															// Reintentar procesar la cola de NEW
+					}()
+				}
+			}
+		} else {
+			CambiarSuspReadyAReady()																		// SUSP READY tiene prioridad sobre NEW
+		}
     }
 }
 
@@ -332,14 +321,19 @@ func PmcpLargoPlazo(){
 }
 
 func cambiarNewAReady(pcb globals.PCB) {
+	// Agregar el proceso a la cola de READY
 	globals.MutexReady.Lock()
 	pcb = RegistrarCambioEstado(pcb.PID, "NEW", "READY")
 	globals.ColaReady = append(globals.ColaReady, pcb)
 	globals.MutexReady.Unlock()
-	CargarCodigo(pcb)
-	globals.CanalColaReady <- 1 
+	
+	// Eliminar el proceso de la cola de NEW
+	globals.MutexNew.Lock()
+	globals.ColaNew = globals.ColaNew[1:]
+	globals.MutexNew.Unlock()
 
-	slog.Debug(fmt.Sprintf("Proceso %d movido de NEW a READY", pcb.PID))
+	// Cargar el código del proceso en memoria
+	CargarCodigo(pcb)
 }
 
 func FifoCortoPlazo() {
@@ -491,7 +485,7 @@ func obtenerCpuLibre() globals_structs.DatosCPU {
 }
 
 // RegistrarCambioEstado actualiza las métricas de tiempo cuando un proceso cambia de estado
-func RegistrarCambioEstado(pid int, estadoAnterior, nuevoEstado string) globals.PCB {
+func RegistrarCambioEstado(pid int, estadoAnterior, nuevoEstado string) globals.PCB {				// NO MODIFICA LAS COLAS, SOLO ACTUALIZA LAS METRICAS DEL PCB
 	globals.MutexPCB.Lock()
 	defer globals.MutexPCB.Unlock()
     pcb := globals.Procesos[pid]
