@@ -61,6 +61,7 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 
 func InicializarProceso(pcb globals.PCB) {
 	// Inicializar la cola de NEW TODO: SEMAFOROS
+	// TODO REVISAR EN MEMORIA ESPACIO CUANDO ES IGUAL AL LIMITE
 	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d&pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO, pcb.PID)
 	
 	response:= utils_globales.EnviarGetRequest(url)
