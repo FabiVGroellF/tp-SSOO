@@ -102,11 +102,11 @@ func IO(name string, time int, cpuId int, pid int) {
 			}
 		}
         
-        utils.CambiarExecABlocked(pcb, cpuId)
+        stopchan := utils.CambiarExecABlocked(pcb, cpuId)
 
 		globals.CanalColaReady <- 1
         
-        go utils.VerificarTiempoSuspension(pid)
+        go utils.VerificarTiempoSuspension(pid, stopchan)
         url := fmt.Sprintf("http://%s:%d/iniciar_io", ioDevice.Ip, ioDevice.Puerto)
         body := utils_globales.ConvertirAJson(globals_structs.TrabajoIO{
             PID:    pid,
