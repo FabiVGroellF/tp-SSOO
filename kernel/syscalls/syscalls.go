@@ -54,7 +54,7 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 	pcb.ME["SUSP. READY"], pcb.MT["SUSP. READY"], 
 	pcb.ME["SUSP. BLOCKED"], pcb.MT["SUSP. BLOCKED"]))
 
-	globals.CanalProcesoFinalizado <- true
+	globals.CanalMemoriaLibre <- true
 
 	slog.Info(fmt.Sprintf("## PID: %d - Finaliza el proceso", pid))
 
@@ -65,8 +65,6 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 func IO(name string, time int, cpuId int, pid int) {
 	globals.MutexIOs.Lock()
 	defer globals.MutexIOs.Unlock()
-	// globals.MutexIOsActivas.Lock()
-	// defer globals.MutexIOsActivas.Unlock()
 
 	ioEncontrado := false
     var ioDevice globals_structs.DatosIO
@@ -88,9 +86,6 @@ func IO(name string, time int, cpuId int, pid int) {
         return
     }
     
-    // Process the IO request
-    // globals.MutexProcesosUsandoIO.Lock()
-	// defer globals.MutexProcesosUsandoIO.Unlock()
     if globals.ProcesosUsandoIO[ioDevice.Puerto] == 0 {
         pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
         globals.ProcesosUsandoIO[ioDevice.Puerto] = pid
@@ -103,10 +98,9 @@ func IO(name string, time int, cpuId int, pid int) {
 		}
         
         stopchan := utils.CambiarExecABlocked(pcb, cpuId)
-
 		globals.CanalColaReady <- 1
-        
         go utils.VerificarTiempoSuspension(pid, stopchan)
+
         url := fmt.Sprintf("http://%s:%d/iniciar_io", ioDevice.Ip, ioDevice.Puerto)
         body := utils_globales.ConvertirAJson(globals_structs.TrabajoIO{
             PID:    pid,
@@ -121,14 +115,14 @@ func IO(name string, time int, cpuId int, pid int) {
         // IO device is occupied, add to wait list
         slog.Info(fmt.Sprintf("## PID: %d - Agregado a la lista de espera del IO: %s", pid, name))
         pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
-        //globals.MutexProcesosEsperandoIO.Lock()
         globals.ProcesosEsperandoIO[name] = append(globals.ProcesosEsperandoIO[name], globals_structs.TrabajoIO{
             PID:    pid,
             Tiempo: time,
         })
-        //globals.MutexProcesosEsperandoIO.Unlock()
         
-        utils.CambiarExecABlocked(pcb, cpuId)
+        stopchan := utils.CambiarExecABlocked(pcb, cpuId)
+		globals.CanalColaReady <- 1
+		go utils.VerificarTiempoSuspension(pid, stopchan)
 
         slog.Info(fmt.Sprintf("## PID: %d - Bloqueado por IO: %s", pid, name))
         return

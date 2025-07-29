@@ -62,9 +62,9 @@ var MutexIOs sync.Mutex
 var MutexBlockedControl sync.Mutex
 
 // Semaforos para sincronizacion
-var CanalColaNew = make(chan int, 1)
+var CanalColaNew = make(chan int, 1)						// NO TOCAR
 var CanalColaReady = make(chan int)
-var CanalProcesoFinalizado = make(chan bool, 10)
+var CanalMemoriaLibre = make(chan bool)
 var CanalEXIT = make(chan int)
 var CanalColaSuspReady = make(chan int)
 

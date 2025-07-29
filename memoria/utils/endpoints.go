@@ -227,10 +227,6 @@ func FinalizarProceso(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	marcos := ObtenerTodosLosMarcos(pid)
-	if len(marcos) == 0 {
-		http.Error(w, "No se encontraron marcos para el PID especificado", http.StatusNotFound)
-		return
-	}
 	for _, marco := range marcos {
 		globals.Frames[marco] = 0 // Liberar el marco
 	}

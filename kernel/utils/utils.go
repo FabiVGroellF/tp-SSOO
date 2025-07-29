@@ -18,7 +18,7 @@ import (
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/shared/utils_globales"
 )
 
-func CrearPCB(path string, tamanio  int) globals.PCB {
+func CrearPCB(path string, tamanio  int) {
 	// Crear un nuevo PCB
 	globals.PID++
 	pcb := globals.PCB{
@@ -55,7 +55,6 @@ func CrearPCB(path string, tamanio  int) globals.PCB {
 	}
 
 	globals.CanalColaNew <- 1 // Notifica que hay un nuevo proceso en la cola de NEW
-	return pcb
 }
 
 
@@ -259,9 +258,9 @@ func FifoLargoPlazo(){
 					cambiarNewAReady(pcb)																	// Solo se cambia a Ready si hay espacio en memoria
 					globals.CanalColaReady <- 1																// Notificar que hay un nuevo proceso en la cola de READY
 				} else {
-					slog.Info("No hay suficiente espacio en memoria, esperando que finalice un proceso")
+					slog.Info(fmt.Sprintf("## PID: %d - No hay suficiente espacio en memoria, esperando que finalice un proceso", pcb.PID))
 					go func() {
-						<-globals.CanalProcesoFinalizado													// Esperar a que finalice un proceso
+						<-globals.CanalMemoriaLibre															// Esperar a que se haya liberado memoria
 						globals.CanalColaNew <- 1															// Reintentar procesar la cola de NEW
 					}()
 				}
@@ -308,7 +307,7 @@ func PmcpLargoPlazo(){
                 } else {
                     // Esperar a que finalice un proceso para reintentar
                     slog.Debug("No hay espacio en memoria, esperando que finalice un proceso")
-                    <-globals.CanalProcesoFinalizado // Canal que se notifica cuando finaliza un proceso
+                    <-globals.CanalMemoriaLibre // Canal que se notifica cuando hay un proceso
                     continue // Reintentar
                 }
             } else {
@@ -614,6 +613,7 @@ func VerificarTiempoSuspension(pid int, stopchan chan bool) {
 				SuspenderProceso(proceso)
 
 				globals.MutexBlocked.Unlock()
+				globals.CanalMemoriaLibre <- true // Notificar que se ha liberado memoria
 				return
 			}
 		}
