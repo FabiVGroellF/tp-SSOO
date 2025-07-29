@@ -31,8 +31,11 @@ func CrearPCB(path string, tamanio  int) {
 		CPUid: -1, // Inicialmente no asignado a ninguna CPU  
 	}
 	// Inicializar el registro de timestamp para este proceso
+	globals.MutexTimestamps.Lock()
     globals.EstadoActualTimestamps[pcb.PID] = make(map[string]int64)
     globals.EstadoActualTimestamps[pcb.PID]["NEW"] = time.Now().UnixMilli()
+	globals.MutexTimestamps.Unlock()
+
 	slog.Info(fmt.Sprintf("## PID: %d Se crea el proceso - Estado: NEW", pcb.PID))
 
 	globals.MutexPCB.Lock()
@@ -492,6 +495,7 @@ func RegistrarCambioEstado(pid int, estadoAnterior, nuevoEstado string) globals.
 	
     
     // Si existe un timestamp para el estado anterior, calculamos el tiempo transcurrido
+	globals.MutexTimestamps.Lock()
     if timestamp, ok := globals.EstadoActualTimestamps[pid][estadoAnterior]; ok {
         tiempoTranscurrido := ahora - timestamp
         // Sumamos el tiempo transcurrido a la métrica acumulada
@@ -499,13 +503,17 @@ func RegistrarCambioEstado(pid int, estadoAnterior, nuevoEstado string) globals.
         // Actualizamos el PCB en el mapa global
         globals.Procesos[pid] = pcb
     }
+	globals.MutexTimestamps.Unlock()
+
 	slog.Info(fmt.Sprintf("## PID: %d Pasa del estado %s al estado %s", pid, estadoAnterior, nuevoEstado))
 	if nuevoEstado == "EXIT" {
 		return pcb
 	}
     
     // Registrar el timestamp de entrada al nuevo estado
+	globals.MutexTimestamps.Lock()
     globals.EstadoActualTimestamps[pid][nuevoEstado] = ahora
+	globals.MutexTimestamps.Unlock()
     
     // Incrementar contador del nuevo estado
     pcb.ME[nuevoEstado]++
@@ -578,7 +586,7 @@ func CambiarExecABlocked(pcb globals.PCB, cpuId int) chan bool{
 	globals.MutexBlocked.Unlock()
 
 	globals.MutexBlockedControl.Lock()
-    control := &globals.BlockedControl{StopChan: make(chan bool)}
+    control := &globals.BlockedControl{StopChan: make(chan bool, 1)}
     globals.CanalesBlockedControl[pcb.PID] = control
     globals.MutexBlockedControl.Unlock()
 

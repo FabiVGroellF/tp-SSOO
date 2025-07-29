@@ -61,6 +61,8 @@ var MutexIOs sync.Mutex
 // Mutex Bloqueados
 var MutexBlockedControl sync.Mutex
 
+var MutexTimestamps sync.Mutex
+
 // Semaforos para sincronizacion
 var CanalColaNew = make(chan int, 1)						// NO TOCAR
 var CanalColaReady = make(chan int)

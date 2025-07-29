@@ -38,7 +38,7 @@ func PlanificadorCortoPlazo() {
 
 func PlanificadorMedianoPlazo() {
 	for {
-		<- globals.CanalColaReady
+		<- globals.CanalColaSuspReady
 		if len(globals.ColaSuspReady) > 0 {
 			globals.MutexNew.Lock()
 
