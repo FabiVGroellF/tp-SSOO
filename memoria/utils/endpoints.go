@@ -306,7 +306,6 @@ func DumpMemory(w http.ResponseWriter, r *http.Request) {
 
 func MandarAswap(w http.ResponseWriter, r *http.Request) {
 	// FUNCIÓN PARA MANDAR A SWAP
-	//TODO: SI EL TAMAÑO ES 0 OMITIR
 
 	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay)) // Simula el delay de memoria
 	pidStr := r.URL.Query().Get("pid")
@@ -320,6 +319,7 @@ func MandarAswap(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "No se encontraron marcos para el PID especificado", http.StatusNotFound)
 		return
 	}
+	globals.MutexSwap.Lock()
 	for _, marco := range marcos {
         inicio := marco * globals.MemoriaConfig.Page_size
         fin := inicio + globals.MemoriaConfig.Page_size
@@ -333,6 +333,7 @@ func MandarAswap(w http.ResponseWriter, r *http.Request) {
 		globals.Frames[marco] = 0
 		globals.MutexFrames.Unlock()
     }
+	globals.MutexSwap.Unlock()
 
 	archivo, err := os.OpenFile(globals.MemoriaConfig.Swapfile_path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
@@ -378,12 +379,14 @@ func RecuperarDeSwap(w http.ResponseWriter, r *http.Request) {
 	
 	var contenidoProceso []byte
 
+	globals.MutexSwap.Lock()
 	for i, bloque := range globals.ListaBloques {
 		if bloque.PID == pid && !bloque.SalioDeSwap {
 			contenidoProceso  = append(contenidoProceso, globals.Swap[i*globals.MemoriaConfig.Page_size:(i+1)*globals.MemoriaConfig.Page_size]...)
 			globals.ListaBloques[i].SalioDeSwap = true
 		}
 	}
+	globals.MutexSwap.Unlock()
 	PasarAMemoria(pid, contenidoProceso, tamaño)
 	slog.Info(fmt.Sprintf("## PID: %d - Proceso recuperado de swap", pid))
 
@@ -395,4 +398,31 @@ func RecuperarDeSwap(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Proceso recuperado de swap."))
+}
+
+func HayEspacio(w http.ResponseWriter, r *http.Request) {
+	// FUNCIÓN PARA VERIFICAR SI HAY ESPACIO EN MEMORIA
+	tamanio_procesoSTR := r.URL.Query().Get("tamanio_proceso")
+	pidSTR := r.URL.Query().Get("pid")
+
+	tamanio, err := strconv.Atoi(tamanio_procesoSTR)
+	if err != nil {
+		http.Error(w, "Tamaño de proceso inválido", http.StatusBadRequest)
+		return
+	}
+	pid, err := strconv.Atoi(pidSTR)
+	if err != nil {
+		http.Error(w, "PID inválido", http.StatusBadRequest)
+		return
+	}
+
+	procesoInfo := ObtenerFramesNecesarios(tamanio, pid)
+	frames_libres := ObtenerFramesLibres()
+
+	if procesoInfo.FrameNecesarios <= frames_libres {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("Hay espacio suficiente en memoria para el proceso."))
+	} else {
+		http.Error(w, "No hay espacio suficiente en memoria", http.StatusInsufficientStorage)
+	}
 }

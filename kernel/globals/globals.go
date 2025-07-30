@@ -114,3 +114,5 @@ type SJFStruct struct {
 var SJFQueue = make(map[int]SJFStruct)
 
 var RafagaCPU = make(map[int]int64)
+
+var EsperandoMemoria = false

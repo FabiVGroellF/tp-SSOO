@@ -143,13 +143,15 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
         return
     }
 
+	globals.MutexBlockedControl.Lock()
 	globals.CanalesBlockedControl[trabajoIO.PID].StopChan <- true // Stop the blocked control for this PID
+	globals.MutexBlockedControl.Unlock()
 
     // Mark IO as not occupied and clear process using it
     utils.MarkIOAsUnoccupied(trabajoIO.PuertoIO)
     globals.ProcesosUsandoIO[trabajoIO.PuertoIO] = 0
 
-    slog.Info(fmt.Sprintf("## PID: %d finalizó IO y pasa a READY", trabajoIO.PID))
+	slog.Info(fmt.Sprintf("## PID: %d finalizó IO", trabajoIO.PID))
 
     // Process next job in queue if any
     utils.ProcessNextJobInQueue(trabajoIO.NombreIO, trabajoIO.PuertoIO)

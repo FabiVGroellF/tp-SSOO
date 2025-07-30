@@ -61,7 +61,18 @@ func CrearPCB(path string, tamanio  int) {
 }
 
 
-func HayEspacioEnMemoria(pcb globals.PCB) bool{
+func HayEspacioEnMemoria(pcb globals.PCB, estaSuspendido bool) bool{
+	if estaSuspendido {
+		url := fmt.Sprintf("http://%s:%d/hay_espacio?tamanio_proceso=%d&pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO, pcb.PID)
+	
+		response:= utils_globales.EnviarGetRequest(url)
+		defer response.Body.Close()
+		if response.StatusCode != http.StatusOK { 
+			return false 
+		} else  {
+			return true
+		} 
+	}
 	url := fmt.Sprintf("http://%s:%d/inicializar_proceso?tamanio_proceso=%d&pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pcb.TAMANIO, pcb.PID)
 	
 	response:= utils_globales.EnviarGetRequest(url)
@@ -254,7 +265,7 @@ func FifoLargoPlazo(){
 			globals.MutexSuspReady.Lock()
 			pcb := globals.ColaSuspReady[0]	
 			globals.MutexSuspReady.Unlock()													
-			if HayEspacioEnMemoria(pcb) {															    // Se verifica si hay espacio en memoria para el proceso
+			if HayEspacioEnMemoria(pcb, true) {															    // Se verifica si hay espacio en memoria para el proceso
 				CambiarSuspReadyAReady(pcb)																	// Solo se cambia a Ready si hay espacio en memoria
 				globals.CanalColaReady <- 1																// Notificar que hay un nuevo proceso en la cola de READY
 			} else {
@@ -273,7 +284,7 @@ func FifoLargoPlazo(){
 				pcb := globals.ColaNew[0]																	// Se obtiene el primer proceso de la cola de NEW
 				globals.MutexNew.Unlock()
 
-				if HayEspacioEnMemoria(pcb) {															    // Se verifica si hay espacio en memoria para el proceso
+				if HayEspacioEnMemoria(pcb, false) {															    // Se verifica si hay espacio en memoria para el proceso
 					cambiarNewAReady(pcb)																	// Solo se cambia a Ready si hay espacio en memoria
 					globals.CanalColaReady <- 1																// Notificar que hay un nuevo proceso en la cola de READY
 				} else {
@@ -294,38 +305,51 @@ func PmcpLargoPlazo(){
 		<-globals.CanalColaNew
 		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
 
+		globals.MutexNew.Lock()
 		sort.Slice(globals.ColaNew, func(i, j int) bool {
 			return globals.ColaNew[i].TAMANIO < globals.ColaNew[j].TAMANIO
 		})
+		newNotEmpty := len(globals.ColaNew) > 0																// Se verifica si hay procesos en la cola de NEW
+		globals.MutexNew.Unlock()
 		
-		// Check conditions with proper mutex protection
-        globals.MutexNew.Lock()
-        newNotEmpty := len(globals.ColaNew) > 0
-        globals.MutexNew.Unlock()
-            
-        globals.MutexSuspReady.Lock()
-        suspReadyNotEmpty := len(globals.ColaSuspReady) > 0
-        globals.MutexSuspReady.Unlock()
-
+		globals.MutexSuspReady.Lock()
+		suspReadyNotEmpty := len(globals.ColaSuspReady) > 0													// Se verifica si hay procesos en la cola de SUSP.READY
+		globals.MutexSuspReady.Unlock()
+		if suspReadyNotEmpty {
+			globals.MutexSuspReady.Lock()
+			pcb := globals.ColaSuspReady[0]	
+			globals.MutexSuspReady.Unlock()													
+			if HayEspacioEnMemoria(pcb, true) {															    // Se verifica si hay espacio en memoria para el proceso
+				CambiarSuspReadyAReady(pcb)																	// Solo se cambia a Ready si hay espacio en memoria
+				globals.CanalColaReady <- 1																// Notificar que hay un nuevo proceso en la cola de READY
+			} else {
+				slog.Info(fmt.Sprintf("## PID: %d - No hay suficiente espacio en memoria, esperando que finalice un proceso", pcb.PID))
+				go func() {
+					<-globals.CanalMemoriaLibre															// Esperar a que se haya liberado memoria
+					globals.CanalColaNew <- 1															// Reintentar procesar la cola de NEW
+				}()
+			}
+			continue
+		}																
+		
 		if !suspReadyNotEmpty {
-            if newNotEmpty {
-                globals.MutexNew.Lock()
-                pcb := globals.ColaNew[0]
-                globals.MutexNew.Unlock()
+			if newNotEmpty {
+				globals.MutexNew.Lock()
+				pcb := globals.ColaNew[0]																	// Se obtiene el primer proceso de la cola de NEW
+				globals.MutexNew.Unlock()
 
-                // Preguntar a memoria si hay espacio
-                if HayEspacioEnMemoria(pcb) {
-                    cambiarNewAReady(pcb)
-					globals.CanalColaReady <- 1
-                } else {
-                    slog.Info(fmt.Sprintf("## PID: %d - No hay suficiente espacio en memoria, esperando que finalice un proceso", pcb.PID))
+				if HayEspacioEnMemoria(pcb, false) {															    // Se verifica si hay espacio en memoria para el proceso
+					cambiarNewAReady(pcb)																	// Solo se cambia a Ready si hay espacio en memoria
+					globals.CanalColaReady <- 1																// Notificar que hay un nuevo proceso en la cola de READY
+				} else {
+					slog.Info(fmt.Sprintf("## PID: %d - No hay suficiente espacio en memoria, esperando que finalice un proceso", pcb.PID))
 					go func() {
 						<-globals.CanalMemoriaLibre															// Esperar a que se haya liberado memoria
 						globals.CanalColaNew <- 1															// Reintentar procesar la cola de NEW
 					}()
-                }
-            }
-        }
+				}
+			}
+		}
 	}
 }
 
@@ -619,7 +643,6 @@ func VerificarTiempoSuspension(pid int, stopchan chan bool) {
 		globals.MutexBlocked.Lock()
 		for i, proceso := range globals.ColaBlocked {
 			if proceso.PID == pid {
-				RegistrarCambioEstado(proceso.PID, "BLOCKED", "SUSP.BLOCKED")
 				
 				globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
 				
@@ -842,6 +865,7 @@ func MoveProcessToReady(pid int) {
     globals.MutexBlocked.Lock()
     for i, proceso := range globals.ColaBlocked {
         if proceso.PID == pid {
+			slog.Info(fmt.Sprintf("## PID: %d finalizó IO y pasa a READY", pid))
             // Remove from blocked queue
             globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
             globals.MutexBlocked.Unlock()

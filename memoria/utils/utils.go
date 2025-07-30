@@ -87,7 +87,9 @@ func VerificarEspacio(tamanio int, pidSTR string) bool {
 	frames_libres := ObtenerFramesLibres()
 
 	if procesoInfo.FrameNecesarios <= frames_libres {
+        globals.MutexTablasDePaginas.Lock()
 		CrearTablaDePaginas(tamanio, pid, procesoInfo)
+        globals.MutexTablasDePaginas.Unlock()
         slog.Info(fmt.Sprintf("## PID: %d - Proceso Creado - Tamaño: %d", pid, tamanio))
 		return true
 	}
