@@ -22,37 +22,26 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 	if !estaBloqueado {
 		utils.LiberarCpu(cpuId)
 
-		if globals.KernelConfig.Scheduler_algorithm != "FIFO" {
-			globals.MutexExec.Lock()
-			for i, p := range globals.ColaExec {
-				if p.CPUid == cpuId {
-					globals.ColaExec = append(globals.ColaExec[:i], globals.ColaExec[i+1:]...)
-					globals.MutexExec.Unlock()
-					break
-				}
+		globals.MutexExec.Lock()
+		for i, p := range globals.ColaExec {
+			if p.PID == pid {
+				globals.ColaExec = append(globals.ColaExec[:i], globals.ColaExec[i+1:]...)
+				globals.MutexExec.Unlock()
+				break
 			}
 		}
 	}
 	utils.FinalizarProceso(pcb)
-	globals.MutexSuspReady.Lock()
-	if len(globals.ColaSuspReady) > 0 {
-		globals.MutexReady.Lock()
-		globals.ColaReady = append(globals.ColaReady, globals.ColaSuspReady[0])
-		globals.MutexReady.Unlock()
-		globals.ColaSuspReady = globals.ColaSuspReady[1:]
-		globals.MutexSuspReady.Unlock()
-	} else {
-		globals.CanalColaReady <- 1
-		globals.MutexSuspReady.Unlock()
-	}
+
+	globals.CanalColaReady <- 1
 
 	slog.Info(fmt.Sprintf("## PID: %d - Métricas de estado: NEW %d %d, READY %d %d, EXEC %d %d, BLOCKED %d %d, SUSP.READY %d %d, SUSP.BLOCKED %d %d", 
 	pid, pcb.ME["NEW"], pcb.MT["NEW"], 
 	pcb.ME["READY"], pcb.MT["READY"], 
 	pcb.ME["EXEC"], pcb.MT["EXEC"], 
 	pcb.ME["BLOCKED"], pcb.MT["BLOCKED"], 
-	pcb.ME["SUSP. READY"], pcb.MT["SUSP. READY"], 
-	pcb.ME["SUSP. BLOCKED"], pcb.MT["SUSP. BLOCKED"]))
+	pcb.ME["SUSP.READY"], pcb.MT["SUSP.READY"], 
+	pcb.ME["SUSP.BLOCKED"], pcb.MT["SUSP.BLOCKED"]))
 
 	globals.CanalMemoriaLibre <- true
 
@@ -121,8 +110,8 @@ func IO(name string, time int, cpuId int, pid int) {
         })
         
         stopchan := utils.CambiarExecABlocked(pcb, cpuId)
-		globals.CanalColaReady <- 1
 		go utils.VerificarTiempoSuspension(pid, stopchan)
+		globals.CanalColaReady <- 1
 
         slog.Info(fmt.Sprintf("## PID: %d - Bloqueado por IO: %s", pid, name))
         return
@@ -130,11 +119,24 @@ func IO(name string, time int, cpuId int, pid int) {
 }
 
 //TODO BLOQUEAR PROCESO EN DUMP
-func Dump_memory(pid int) {
+func Dump_memory(pid int, cpuId int) {
 	// Enviar un mensaje a memoria para que realice un dump de la memoria
+	pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
+	stopchan := utils.CambiarExecABlocked(pcb, cpuId)
+	globals.CanalColaReady <- 1
+	go utils.VerificarTiempoSuspension(pid, stopchan)
+
 	url := fmt.Sprintf("http://%s:%d/dump_memory?pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pid)
 	response := utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
+
+	globals.MutexReady.Lock()
+	stopchan <- true
+	pcb = utils.RegistrarCambioEstado(pid, "BLOCKED", "READY")
+	globals.ColaReady = append(globals.ColaReady, pcb)
+	globals.MutexReady.Unlock()
+
+	globals.CanalColaReady <- 1
 	//utils_globales.EnviarMensaje(utils.GetIpMemoria(), utils.GetPuertoMemoria(), "Dump de memoria solicitado")
 }
 

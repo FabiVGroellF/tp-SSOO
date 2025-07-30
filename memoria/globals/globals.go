@@ -34,6 +34,8 @@ type Metrics struct {
 
 var MutexMetricas sync.Mutex
 var MutexPseudocode sync.Mutex
+var MutexFrames sync.Mutex
+var MutexTablasDePaginas sync.Mutex
 
 var MemoriaConfig *Config
 

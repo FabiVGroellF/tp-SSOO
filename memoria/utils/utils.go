@@ -65,6 +65,8 @@ func crearTablaNivel(nivelActual, nivelesTotales, entradasPorTabla int, procesoI
 
 // Función para asignar un marco libre
 func asignarMarcoLibre(procesoInfo *globals.ProcesoInfo) int {
+    globals.MutexFrames.Lock()
+    defer globals.MutexFrames.Unlock()
     for i, ocupado := range globals.Frames {
         if ocupado == 0 {
             globals.Frames[i] = 1 // Marcar como ocupado
@@ -102,6 +104,8 @@ func ObtenerFramesNecesarios(tamanio int, pid int) *globals.ProcesoInfo {
 }
 
 func ObtenerFramesLibres() int {
+    globals.MutexFrames.Lock()
+    defer globals.MutexFrames.Unlock()
 	frames_libres := 0
 	for _, frame := range globals.Frames {
 		if frame == 0 {
@@ -170,6 +174,8 @@ func parsearArchivoPseudocodigo(name string) ([]globals_structs.Instrucciones, e
 }
 
 func ObtenerTodosLosMarcos(pid int) []int {
+    globals.MutexTablasDePaginas.Lock()
+    defer globals.MutexTablasDePaginas.Unlock()
     tabla, ok := globals.TablasDePaginasPorProceso[pid]
     if !ok {
         log.Fatalf("Tabla de páginas no encontrada para PID %d", pid)
@@ -207,10 +213,10 @@ func PasarAMemoria(pid int, contenido []byte, tamaño int) {
         inicio := marco * globals.MemoriaConfig.Page_size
         fin := inicio + globals.MemoriaConfig.Page_size
         if i*globals.MemoriaConfig.Page_size < len(contenido) {
-            if fin > len(contenido) {
-                fin = len(contenido)
-            }
-            copy(globals.Memoria[inicio:fin], contenido[i*globals.MemoriaConfig.Page_size:fin])
+            // if fin > len(contenido) {
+            //     fin = len(contenido)
+            // }
+            copy(globals.Memoria[inicio:fin], contenido[i*globals.MemoriaConfig.Page_size:(i+1)*globals.MemoriaConfig.Page_size])
         } else {
             break // No hay más contenido para cargar
         }

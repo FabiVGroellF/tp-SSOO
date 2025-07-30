@@ -37,6 +37,28 @@ func (r ReadHandler) Ejecutar(pc int, pid int, nombre string, args []string) (in
 		return pc + 1, nil
 	}
 
+	pageAddr := direccion - (direccion % globals.Mmu.PageSize)
+    // Get the whole page content
+    urlPage := fmt.Sprintf("http://%s:%d/leer?pid=%d&direccion=%d&tamaño=%d", 
+                        globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, 
+                        pid, pageAddr, globals.Mmu.PageSize)
+    respPage := utils_globales.EnviarGetRequest(urlPage)
+    defer respPage.Body.Close()
+    
+    if respPage.StatusCode != http.StatusOK {
+        slog.Error(fmt.Sprintf("Error al leer página de memoria: %s", respPage.Status))
+        return pc, fmt.Errorf("error al leer página de memoria")
+    }
+    
+    var respPageData globals.ReadResponse
+    if err := json.NewDecoder(respPage.Body).Decode(&respPageData); err != nil {
+        slog.Error("Error al decodificar página completa", slog.String("error", err.Error()))
+        return pc, fmt.Errorf("error al decodificar página")
+    }
+    
+    // Insert the whole page into cache
+    utils.InsertarPaginaACache(strconv.Itoa(pageAddr), []byte(respPageData.Datos), pageAddr, pid)
+
 	url := fmt.Sprintf("http://%s:%d/leer?pid=%d&direccion=%d&tamaño=%d", globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, pid, direccion, tamaño)
 	response := utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
@@ -51,8 +73,6 @@ func (r ReadHandler) Ejecutar(pc int, pid int, nombre string, args []string) (in
 		return pc, fmt.Errorf("error al decodificar la respuesta de lectura")
 	}
 
-	//TODO Arreglar esto, ahora mismo esta mal pensando, porque lo que se lee puede ser una parte de una pagina
-	utils.InsertarPaginaACache(args[0], []byte(resp.Datos), direccion, pid)
 	slog.Info(fmt.Sprintf("PID: %d - Acción: Leer - Dirección Física: %s - Valor: %s", pid, args[2], resp.Datos))
 	return pc + 1, nil
 }
@@ -73,6 +93,28 @@ func (w WriteHandler) Ejecutar(pc int, pid int, nombre string, args []string) (i
 		slog.Info(fmt.Sprintf("PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Valor: %s", pid, direccion, args[1]))
 		return pc + 1, nil
 	}
+	pageAddr := direccion - (direccion % globals.Mmu.PageSize)
+    
+    // Get the whole page content
+    urlPage := fmt.Sprintf("http://%s:%d/leer?pid=%d&direccion=%d&tamaño=%d", 
+                        globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, 
+                        pid, pageAddr, globals.Mmu.PageSize)
+    respPage := utils_globales.EnviarGetRequest(urlPage)
+    defer respPage.Body.Close()
+    
+    if respPage.StatusCode != http.StatusOK {
+        slog.Error(fmt.Sprintf("Error al leer página de memoria: %s", respPage.Status))
+        return pc, fmt.Errorf("error al leer página de memoria")
+    }
+    
+    var respPageData globals.ReadResponse
+    if err := json.NewDecoder(respPage.Body).Decode(&respPageData); err != nil {
+        slog.Error("Error al decodificar página completa", slog.String("error", err.Error()))
+        return pc, fmt.Errorf("error al decodificar página")
+    }
+    
+    // Insert the whole page into cache
+    utils.InsertarPaginaACache(strconv.Itoa(pageAddr), []byte(respPageData.Datos), pageAddr, pid)
 
 	slog.Info(fmt.Sprintf("PID: %d - Acción: ESCRIBIR - Dirección Física: %s - Valor: %s", pid, args[2], args[1]))
 	body := globals.WriteRequest{
@@ -90,8 +132,6 @@ func (w WriteHandler) Ejecutar(pc int, pid int, nombre string, args []string) (i
 		slog.Error(fmt.Sprintf("Error al escribir en memoria: %s", response.Status))
 		return pc, fmt.Errorf("error al escribir en memoria")
 	}
-
-	utils.InsertarPaginaACache(args[0], []byte(args[1]), direccion, pid)
 
 	return pc + 1, nil
 }

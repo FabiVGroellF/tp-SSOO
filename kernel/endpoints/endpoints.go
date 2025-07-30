@@ -96,7 +96,7 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 	case "EXIT":
 		syscalls.EXIT(syscallRequest.PID, syscallRequest.CpuId, false)
 	case "DUMP_MEMORY":
-		syscalls.Dump_memory(syscallRequest.PID)
+		syscalls.Dump_memory(syscallRequest.PID, syscallRequest.CpuId)
 	default:
 		http.Error(w, "Syscall no reconocida", http.StatusBadRequest)
 		return
@@ -143,9 +143,7 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
         return
     }
 
-	globals.MutexBlockedControl.Lock()
 	globals.CanalesBlockedControl[trabajoIO.PID].StopChan <- true // Stop the blocked control for this PID
-	globals.MutexBlockedControl.Unlock()
 
     // Mark IO as not occupied and clear process using it
     utils.MarkIOAsUnoccupied(trabajoIO.PuertoIO)

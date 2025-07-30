@@ -71,6 +71,5 @@ func IniciarPlanificadores(args []string) {
 	
 	go scheduler.PlanificadorCortoPlazo()
 	go scheduler.PlanificadorLargoPlazo()
-	go scheduler.PlanificadorMedianoPlazo()
 	go syscalls.Exit_proceso_Bloqueado()
 }

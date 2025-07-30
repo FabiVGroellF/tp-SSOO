@@ -227,22 +227,30 @@ func FinalizarProceso(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	marcos := ObtenerTodosLosMarcos(pid)
+	globals.MutexFrames.Lock()
 	for _, marco := range marcos {
 		globals.Frames[marco] = 0 // Liberar el marco
 	}
+	globals.MutexFrames.Unlock()
 	
 	globals.MutexPseudocode.Lock()
 	delete(globals.PseudocodeTable, pid)
 	globals.MutexPseudocode.Unlock()
 
+	globals.MutexTablasDePaginas.Lock()
 	delete(globals.TablasDePaginasPorProceso, pid)
+	globals.MutexTablasDePaginas.Unlock()
 
+
+	globals.MutexMetricas.Lock()
 	metricas := globals.MetricasPorProceso[pid]
+	globals.MutexMetricas.Unlock()
 
 	slog.Info(fmt.Sprintf("## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP: %d; Mem.Prin.: %d; Lec.Mem.: %d; Esc.Mem.: %d", pid, 
 	metricas.AccesoATablas, metricas.InstruccionesSolicitadas, 
 	metricas.BajadasASwap, metricas.SubidasAMemoria, 
 	metricas.LecturasAMemoria, metricas.EscriturasAMemoria))
+
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Proceso finalizado."))
 }
@@ -321,7 +329,9 @@ func MandarAswap(w http.ResponseWriter, r *http.Request) {
 		contenidoMarco := globals.Memoria[inicio:fin]
 		globals.Swap = append(globals.Swap, contenidoMarco...)
 		globals.ListaBloques = append(globals.ListaBloques, globals.BloqueStruct{FrameSwap: marco, PID: pid, SalioDeSwap: false})
+		globals.MutexFrames.Lock()
 		globals.Frames[marco] = 0
+		globals.MutexFrames.Unlock()
     }
 
 	archivo, err := os.OpenFile(globals.MemoriaConfig.Swapfile_path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
@@ -332,7 +342,9 @@ func MandarAswap(w http.ResponseWriter, r *http.Request) {
 	defer archivo.Close()
 	archivo.Write(globals.Swap)
 
+	globals.MutexTablasDePaginas.Lock()
 	delete(globals.TablasDePaginasPorProceso, pid)
+	globals.MutexTablasDePaginas.Unlock()
 
 	globals.MutexMetricas.Lock()
 	metricas := globals.MetricasPorProceso[pid]

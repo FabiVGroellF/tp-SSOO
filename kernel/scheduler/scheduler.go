@@ -36,19 +36,19 @@ func PlanificadorCortoPlazo() {
 	}
 }
 
-func PlanificadorMedianoPlazo() {
-	for {
-		<- globals.CanalColaSuspReady
-		if len(globals.ColaSuspReady) > 0 {
-			globals.MutexNew.Lock()
+// func PlanificadorMedianoPlazo() {
+// 	for {
+// 		<- globals.CanalColaSuspReady
+// 		if len(globals.ColaSuspReady) > 0 {
+// 			globals.MutexNew.Lock()
 
-			globals.MutexSuspReady.Lock()
-			utils.CambiarSuspReadyAReady()
-			globals.MutexSuspReady.Unlock()
+// 			globals.MutexSuspReady.Lock()
+// 			utils.CambiarSuspReadyAReady()
+// 			globals.MutexSuspReady.Unlock()
 
-			globals.MutexNew.Unlock()
+// 			globals.MutexNew.Unlock()
 
-			globals.CanalColaReady <- 1 // Notificar que hay un nuevo proceso en READY
-		}
-	}
-}
+// 			globals.CanalColaReady <- 1 // Notificar que hay un nuevo proceso en READY
+// 		}
+// 	}
+// }
