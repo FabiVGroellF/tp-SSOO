@@ -297,7 +297,6 @@ func DumpMemory(w http.ResponseWriter, r *http.Request) {
 		contenidoMarco := globals.Memoria[inicio:fin]
 		archivo.WriteString(fmt.Sprintf("Marco %d: %s\n", i, string(contenidoMarco)))
     }
-    
 
 
 	w.Header().Set("Content-Type", "application/octet-stream")

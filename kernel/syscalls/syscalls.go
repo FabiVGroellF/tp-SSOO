@@ -130,13 +130,21 @@ func Dump_memory(pid int, cpuId int) {
 	response := utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
 
+	globals.MutexBlocked.Lock()
+	for i, blocked := range globals.ColaBlocked {
+		if blocked.PID == pid {
+			globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
+			break
+		}
+	}
+	globals.MutexBlocked.Unlock()
+
 	globals.MutexReady.Lock()
 	stopchan <- true
 	pcb = utils.RegistrarCambioEstado(pid, "BLOCKED", "READY")
 	globals.ColaReady = append(globals.ColaReady, pcb)
 	globals.MutexReady.Unlock()
 
-	globals.CanalColaReady <- 1
 	//utils_globales.EnviarMensaje(utils.GetIpMemoria(), utils.GetPuertoMemoria(), "Dump de memoria solicitado")
 }
 

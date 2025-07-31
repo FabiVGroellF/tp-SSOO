@@ -126,6 +126,7 @@ func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU, sto
 		select {
 			case <-stopChan:
 				slog.Debug(fmt.Sprintf("CPU: %d detuvo su ejecución", datosCpu.Id))
+				globals.CanalColaReady <- 1
 				return
 			default:	
 		}
@@ -561,7 +562,7 @@ func LiberarCpu(cpuId int) {
 	defer globals.MutexCPUsControl.Unlock()
 	if control, ok := globals.CanalesCPUsControl[cpuId]; ok {
 		control.StopChan <- true
-		slog.Info(fmt.Sprintf("Liberando CPU: %d\n", cpuId))
+		slog.Info(fmt.Sprintf("Liberando CPU: %d", cpuId))
 		delete(globals.CanalesCPUsControl, cpuId) // Eliminar el canal de control de la CPU
 
 		globals.MutexCpusActivas.Lock()
@@ -571,7 +572,9 @@ func LiberarCpu(cpuId int) {
                 globals.CPUsActivas[i] = cpu // Actualizar la CPU en el array
                 
                 url := fmt.Sprintf("http://%s:%d/desalojar", cpu.Ip, cpu.Puerto)
-                utils_globales.EnviarGetRequest(url)
+                response := utils_globales.EnviarGetRequest(url)
+				defer response.Body.Close()
+
                 slog.Debug(fmt.Sprintf("CPU %d liberada", cpuId))
 				globals.MutexCpusActivas.Unlock()
 
