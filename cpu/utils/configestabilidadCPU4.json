@@ -1,5 +1,5 @@
 {
-    "port_cpu":9002,
+    "port_cpu":9003,
     "ip_cpu":"192.168.100.23",
     "ip_memory": "192.168.100.23",
     "port_memory": 8082,
