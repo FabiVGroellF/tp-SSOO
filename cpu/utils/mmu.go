@@ -149,7 +149,7 @@ func AgregarTLB(pagina, marco int) {
 			}
 		}
 	}
-	slog.Debug(fmt.Sprintf("Reemplazando entrada TLB: %d con nueva entrada: %d", victima, pagina))
+	slog.Info(fmt.Sprintf("Reemplazando de la TLB la pagina: %d con nueva pagina: %d", globals.Mmu.TLB[victima].Pagina, pagina))
 	globals.Mmu.TLB[victima] = entry
 }
 

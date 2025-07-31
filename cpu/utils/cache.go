@@ -160,8 +160,7 @@ func reemplazoCLOCKM(pagina int, contenido []byte, direccionFisica int, pid int)
         
         if !globals.Cache.Entradas[globals.Cache.Puntero].Usado && 
            globals.Cache.Entradas[globals.Cache.Puntero].Modificado {
-            slog.Info("Página modificada expulsada de caché", 
-                "pagina", globals.Cache.Entradas[globals.Cache.Puntero].Pagina)
+            slog.Info(fmt.Sprintf("Pagina modificada expulsada de caché: %d", globals.Cache.Entradas[globals.Cache.Puntero].Pagina))
             
             // Reemplazar la entrada
             ActualizarPaginasModificadas(globals.Cache.Entradas[globals.Cache.Puntero])
