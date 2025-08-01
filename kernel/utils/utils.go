@@ -607,12 +607,13 @@ func LiberarCpu(cpuId int) {
 		globals.MutexCpusActivas.Lock()
         for i, cpu := range globals.CPUsActivas {
             if cpu.Id == cpuId {
-                cpu.Ocupado = false // Marcar la CPU como libre
-                globals.CPUsActivas[i] = cpu // Actualizar la CPU en el array
                 
                 url := fmt.Sprintf("http://%s:%d/desalojar", cpu.Ip, cpu.Puerto)
                 response := utils_globales.EnviarGetRequest(url)
 				defer response.Body.Close()
+
+				cpu.Ocupado = false // Marcar la CPU como libre
+                globals.CPUsActivas[i] = cpu // Actualizar la CPU en el array
 
                 slog.Debug(fmt.Sprintf("CPU %d liberada", cpuId))
 				globals.MutexCpusActivas.Unlock()

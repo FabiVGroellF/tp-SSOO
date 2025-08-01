@@ -160,6 +160,7 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
     // Move the finished process to the appropriate READY queue
     utils.MoveProcessToReady(trabajoIO.PID)
 
+	slog.Info(fmt.Sprintf("## PID: %d - ENVIANDO FIN POR HTTP", trabajoIO.PID))
     w.WriteHeader(http.StatusOK)
 }
 
