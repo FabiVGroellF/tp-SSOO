@@ -48,7 +48,7 @@ func IniciarIO(trabajoIO globals_structs.TrabajoIO){
 	
 	time.Sleep(time.Duration(trabajoIO.Tiempo) * time.Millisecond) 
 
-	slog.Info(fmt.Sprintf("Finalización de IO: “## PID: %d - Fin de IO", trabajoIO.PID))
+	slog.Info(fmt.Sprintf("## PID: %d - Fin de IO", trabajoIO.PID))
 
 	// Se avisa al kernel que el trabajo de IO ha finalizado
 	url := fmt.Sprintf("http://%s:%d/trabajo_io_finalizado", globals.IoConfig.Ip_ker, globals.IoConfig.Port_ker)

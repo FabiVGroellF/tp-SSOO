@@ -19,7 +19,13 @@ import (
 
 func main() {
 	// Inicializacion...
-	globals.KernelConfig = utils_globales.InitConfiguracion[globals.Config]("./utils/config.json")
+	configPath := "./utils/config.json" // Valor por defecto
+
+    if len(os.Args) > 3 {
+        configPath = os.Args[3]
+    }
+	
+	globals.KernelConfig = utils_globales.InitConfiguracion[globals.Config](configPath)
 	utils_globales.ConfigurarLogger("kernel.log", globals.KernelConfig.Log_level)
 	puerto_kernel := strconv.Itoa(globals.KernelConfig.Port_ker)
 	slog.Debug(fmt.Sprintf("Kernel escuchando en el puerto: %v", globals.KernelConfig.Port_ker))
@@ -39,6 +45,7 @@ func main() {
 	mux.HandleFunc("POST /finalizar_io", endpoints.FinalizarIO)
 	mux.HandleFunc("POST /trabajo_io_finalizado", endpoints.TrabajoIOFinalizado)
 
+	slog.Info("Kernel escuchando en el puerto: " + puerto_kernel)
 	err := http.ListenAndServe(":" + puerto_kernel, mux)
 	if err != nil {
 		slog.Error(fmt.Sprintf("Error al iniciar el servidor: %v", err))
@@ -62,14 +69,7 @@ func IniciarPlanificadores(args []string) {
 	fmt.Println("Presione ENTER para iniciar los planificadores...")
     fmt.Scanln()
 	
-	// globals.CanalCpuFinalizada = make(chan bool, globals.ContadorCPU) // Canal para notificar que la CPU ha finalizado un proceso
-	// for i := 0; i < globals.ContadorCPU; i++ {
-	// 	globals.CanalCpuFinalizada <- true 
-	// }
-	//time.Sleep(15 * time.Second) // Espera para simular la carga del kernel
-	go scheduler.PlanificadorLargoPlazo()
 	go scheduler.PlanificadorCortoPlazo()
-	go scheduler.PlanificadorMedianoPlazo()
+	go scheduler.PlanificadorLargoPlazo()
 	go syscalls.Exit_proceso_Bloqueado()
-	
 }

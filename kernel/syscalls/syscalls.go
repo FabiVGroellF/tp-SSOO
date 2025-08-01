@@ -18,43 +18,39 @@ func INIT_PROC(filepath string, tamanio int) {
 func EXIT(pid int, cpuId int, estaBloqueado bool) {
 	// Identificar el proceso que hizo la syscall
 	// Avisar a memoria que se finalizo el proceso
-	pcb := utils.RegistrarCambioEstado(pid, "EXEC", "EXIT")
 	if !estaBloqueado {
+		utils.RegistrarCambioEstado(pid, "EXEC", "EXIT")
 		utils.LiberarCpu(cpuId)
 
-		if globals.KernelConfig.Scheduler_algorithm != "FIFO" {
-			globals.MutexExec.Lock()
-			for i, p := range globals.ColaExec {
-				if p.CPUid == cpuId {
-					globals.ColaExec = append(globals.ColaExec[:i], globals.ColaExec[i+1:]...)
-					globals.MutexExec.Unlock()
-					break
-				}
+		globals.MutexExec.Lock()
+		for i, p := range globals.ColaExec {
+			if p.PID == pid {
+				globals.ColaExec = append(globals.ColaExec[:i], globals.ColaExec[i+1:]...)
+				globals.MutexExec.Unlock()
+				break
 			}
 		}
 	}
+	globals.MutexPCB.Lock()
+	pcb := globals.Procesos[pid]
+	globals.MutexPCB.Unlock()
 	utils.FinalizarProceso(pcb)
-	globals.MutexSuspReady.Lock()
-	if len(globals.ColaSuspReady) > 0 {
-		globals.MutexReady.Lock()
-		globals.ColaReady = append(globals.ColaReady, globals.ColaSuspReady[0])
-		globals.MutexReady.Unlock()
-		globals.ColaSuspReady = globals.ColaSuspReady[1:]
-		globals.MutexSuspReady.Unlock()
-	} else {
-		globals.CanalColaReady <- 1
-		globals.MutexSuspReady.Unlock()
-	}
+
+	globals.CanalColaReady <- 1
 
 	slog.Info(fmt.Sprintf("## PID: %d - Métricas de estado: NEW %d %d, READY %d %d, EXEC %d %d, BLOCKED %d %d, SUSP.READY %d %d, SUSP.BLOCKED %d %d", 
 	pid, pcb.ME["NEW"], pcb.MT["NEW"], 
 	pcb.ME["READY"], pcb.MT["READY"], 
 	pcb.ME["EXEC"], pcb.MT["EXEC"], 
 	pcb.ME["BLOCKED"], pcb.MT["BLOCKED"], 
-	pcb.ME["SUSP. READY"], pcb.MT["SUSP. READY"], 
-	pcb.ME["SUSP. BLOCKED"], pcb.MT["SUSP. BLOCKED"]))
+	pcb.ME["SUSP.READY"], pcb.MT["SUSP.READY"], 
+	pcb.ME["SUSP.BLOCKED"], pcb.MT["SUSP.BLOCKED"]))
 
-	globals.CanalProcesoFinalizado <- true
+	globals.MutexEsperandoMemoria.Lock()
+	if globals.EsperandoMemoria {
+		globals.CanalMemoriaLibre <- true
+	}
+	globals.MutexEsperandoMemoria.Unlock()
 
 	slog.Info(fmt.Sprintf("## PID: %d - Finaliza el proceso", pid))
 
@@ -63,13 +59,10 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 // Syscalls de Entrada Salida
 
 func IO(name string, time int, cpuId int, pid int) {
-	globals.MutexIOs.Lock()
-	defer globals.MutexIOs.Unlock()
-	// globals.MutexIOsActivas.Lock()
-	// defer globals.MutexIOsActivas.Unlock()
-
 	ioEncontrado := false
     var ioDevice globals_structs.DatosIO
+	globals.MutexIOs.Lock()
+	defer globals.MutexIOs.Unlock()
     
     for _, io := range globals.IOsActivas {
 		if io.Nombre == name {
@@ -83,14 +76,11 @@ func IO(name string, time int, cpuId int, pid int) {
     }
 
 	if !ioEncontrado {
-        slog.Error(fmt.Sprintf("## PID: %d - Error: No existe un IO con el nombre %s", pid, name))
+        slog.Warn(fmt.Sprintf("## PID: %d - WARNING: No existe un IO con el nombre %s", pid, name))
         EXIT(pid, cpuId, false)
         return
     }
     
-    // Process the IO request
-    // globals.MutexProcesosUsandoIO.Lock()
-	// defer globals.MutexProcesosUsandoIO.Unlock()
     if globals.ProcesosUsandoIO[ioDevice.Puerto] == 0 {
         pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
         globals.ProcesosUsandoIO[ioDevice.Puerto] = pid
@@ -102,11 +92,10 @@ func IO(name string, time int, cpuId int, pid int) {
 			}
 		}
         
-        utils.CambiarExecABlocked(pcb, cpuId)
-
+        stopchan := utils.CambiarExecABlocked(pcb, cpuId)
 		globals.CanalColaReady <- 1
-        
-        go utils.VerificarTiempoSuspension(pid)
+        go utils.VerificarTiempoSuspension(pid, stopchan)
+
         url := fmt.Sprintf("http://%s:%d/iniciar_io", ioDevice.Ip, ioDevice.Puerto)
         body := utils_globales.ConvertirAJson(globals_structs.TrabajoIO{
             PID:    pid,
@@ -121,39 +110,47 @@ func IO(name string, time int, cpuId int, pid int) {
         // IO device is occupied, add to wait list
         slog.Info(fmt.Sprintf("## PID: %d - Agregado a la lista de espera del IO: %s", pid, name))
         pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
-        //globals.MutexProcesosEsperandoIO.Lock()
         globals.ProcesosEsperandoIO[name] = append(globals.ProcesosEsperandoIO[name], globals_structs.TrabajoIO{
             PID:    pid,
             Tiempo: time,
         })
-        //globals.MutexProcesosEsperandoIO.Unlock()
         
-        utils.CambiarExecABlocked(pcb, cpuId)
+        stopchan := utils.CambiarExecABlocked(pcb, cpuId)
+		go utils.VerificarTiempoSuspension(pid, stopchan)
+		globals.CanalColaReady <- 1
 
         slog.Info(fmt.Sprintf("## PID: %d - Bloqueado por IO: %s", pid, name))
         return
     }
 }
 
-// Para la utilización de estos módulos existirá la syscall “IO” que recibirá dos parámetros:
-// el nombre de la entrada/salida a usar y la cantidad de milisegundos que deberá usarla.
-
-// milis := trabajo.Tiempo.Milliseconds()
-/* type TrabajoIO struct {
-    PID    int   `json:"pid"`
-    Tiempo int64 `json:"tiempo"` // milisegundos
-} */
-
-/* trabajo := TrabajoIO{
-    PID: 123,
-    Tiempo: duracion.Milliseconds(),
-} */
-
-func Dump_memory(pid int) {
+//TODO BLOQUEAR PROCESO EN DUMP
+func Dump_memory(pid int, cpuId int) {
 	// Enviar un mensaje a memoria para que realice un dump de la memoria
+	pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
+	stopchan := utils.CambiarExecABlocked(pcb, cpuId)
+	globals.CanalColaReady <- 1
+	go utils.VerificarTiempoSuspension(pid, stopchan)
+
 	url := fmt.Sprintf("http://%s:%d/dump_memory?pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pid)
 	response := utils_globales.EnviarGetRequest(url)
 	defer response.Body.Close()
+
+	globals.MutexBlocked.Lock()
+	for i, blocked := range globals.ColaBlocked {
+		if blocked.PID == pid {
+			globals.ColaBlocked = append(globals.ColaBlocked[:i], globals.ColaBlocked[i+1:]...)
+			break
+		}
+	}
+	globals.MutexBlocked.Unlock()
+
+	globals.MutexReady.Lock()
+	stopchan <- true
+	pcb = utils.RegistrarCambioEstado(pid, "BLOCKED", "READY")
+	globals.ColaReady = append(globals.ColaReady, pcb)
+	globals.MutexReady.Unlock()
+
 	//utils_globales.EnviarMensaje(utils.GetIpMemoria(), utils.GetPuertoMemoria(), "Dump de memoria solicitado")
 }
 

@@ -65,6 +65,8 @@ func crearTablaNivel(nivelActual, nivelesTotales, entradasPorTabla int, procesoI
 
 // Función para asignar un marco libre
 func asignarMarcoLibre(procesoInfo *globals.ProcesoInfo) int {
+    globals.MutexFrames.Lock()
+    defer globals.MutexFrames.Unlock()
     for i, ocupado := range globals.Frames {
         if ocupado == 0 {
             globals.Frames[i] = 1 // Marcar como ocupado
@@ -85,7 +87,9 @@ func VerificarEspacio(tamanio int, pidSTR string) bool {
 	frames_libres := ObtenerFramesLibres()
 
 	if procesoInfo.FrameNecesarios <= frames_libres {
+        globals.MutexTablasDePaginas.Lock()
 		CrearTablaDePaginas(tamanio, pid, procesoInfo)
+        globals.MutexTablasDePaginas.Unlock()
         slog.Info(fmt.Sprintf("## PID: %d - Proceso Creado - Tamaño: %d", pid, tamanio))
 		return true
 	}
@@ -96,12 +100,14 @@ func ObtenerFramesNecesarios(tamanio int, pid int) *globals.ProcesoInfo {
     frames_necesarios := (tamanio + globals.MemoriaConfig.Page_size - 1) / globals.MemoriaConfig.Page_size
     globals.InfoProcesos[pid] = &globals.ProcesoInfo{
         PID: pid,
-        FrameNecesarios: max(frames_necesarios,1),
+        FrameNecesarios: frames_necesarios,
     }
     return globals.InfoProcesos[pid]
 }
 
 func ObtenerFramesLibres() int {
+    globals.MutexFrames.Lock()
+    defer globals.MutexFrames.Unlock()
 	frames_libres := 0
 	for _, frame := range globals.Frames {
 		if frame == 0 {
@@ -113,6 +119,8 @@ func ObtenerFramesLibres() int {
 
 
 func resolverMarco(pid int, entradas []int) int {
+    globals.MutexTablasDePaginas.Lock()
+    defer globals.MutexTablasDePaginas.Unlock()
 	proceso, ok := globals.TablasDePaginasPorProceso[pid]
 	if !ok {
 		log.Fatalf("PID %d no encontrado", pid)
@@ -170,6 +178,8 @@ func parsearArchivoPseudocodigo(name string) ([]globals_structs.Instrucciones, e
 }
 
 func ObtenerTodosLosMarcos(pid int) []int {
+    globals.MutexTablasDePaginas.Lock()
+    defer globals.MutexTablasDePaginas.Unlock()
     tabla, ok := globals.TablasDePaginasPorProceso[pid]
     if !ok {
         log.Fatalf("Tabla de páginas no encontrada para PID %d", pid)
@@ -196,7 +206,11 @@ func ObtenerMarcoDeTabla(tabla globals.TablaNivel, marcos *[]int) {
 
 func PasarAMemoria(pid int, contenido []byte, tamaño int) {
     VerificarEspacio(tamaño , strconv.Itoa(pid))
+
+    globals.MutexTablasDePaginas.Lock()
     tabla := globals.TablasDePaginasPorProceso[pid]
+    globals.MutexTablasDePaginas.Unlock()
+
     if tabla == nil {
         log.Fatalf("Tabla de páginas no encontrada para PID %d", pid)
     }
@@ -207,10 +221,10 @@ func PasarAMemoria(pid int, contenido []byte, tamaño int) {
         inicio := marco * globals.MemoriaConfig.Page_size
         fin := inicio + globals.MemoriaConfig.Page_size
         if i*globals.MemoriaConfig.Page_size < len(contenido) {
-            if fin > len(contenido) {
-                fin = len(contenido)
-            }
-            copy(globals.Memoria[inicio:fin], contenido[i*globals.MemoriaConfig.Page_size:fin])
+            // if fin > len(contenido) {
+            //     fin = len(contenido)
+            // }
+            copy(globals.Memoria[inicio:fin], contenido[i*globals.MemoriaConfig.Page_size:(i+1)*globals.MemoriaConfig.Page_size])
         } else {
             break // No hay más contenido para cargar
         }

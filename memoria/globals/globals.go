@@ -33,6 +33,10 @@ type Metrics struct {
 // “## PID: <PID> - Proceso Destruido - Métricas - Acc.T.Pag: <ATP>; Inst.Sol.: <Inst.Sol.>; SWAP: <SWAP>; Mem.Prin.: <Mem.Prin.>; Lec.Mem.: <Lec.Mem.>; Esc.Mem.: <Esc.Mem.>”
 
 var MutexMetricas sync.Mutex
+var MutexPseudocode sync.Mutex
+var MutexFrames sync.Mutex
+var MutexTablasDePaginas sync.Mutex
+var MutexSwap sync.Mutex
 
 var MemoriaConfig *Config
 

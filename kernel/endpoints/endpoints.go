@@ -43,6 +43,8 @@ func RegistrarIO(w http.ResponseWriter, request *http.Request) {
 
 func ConectarCPU(w http.ResponseWriter, request *http.Request){
 	// Leer el cuerpo de la solicitud
+	globals.MutexCpusActivas.Lock()
+	defer globals.MutexCpusActivas.Unlock()
 	decoder := json.NewDecoder(request.Body)
 	var datosCPU globals_structs.DatosCPU
 	err := decoder.Decode(&datosCPU)
@@ -94,7 +96,7 @@ func Syscalls(w http.ResponseWriter, request *http.Request) {
 	case "EXIT":
 		syscalls.EXIT(syscallRequest.PID, syscallRequest.CpuId, false)
 	case "DUMP_MEMORY":
-		syscalls.Dump_memory(syscallRequest.PID)
+		syscalls.Dump_memory(syscallRequest.PID, syscallRequest.CpuId)
 	default:
 		http.Error(w, "Syscall no reconocida", http.StatusBadRequest)
 		return
@@ -131,7 +133,6 @@ func FinalizarIO(w http.ResponseWriter, request *http.Request) {
 
 func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
     globals.MutexIOs.Lock()
-    
 
     // Parse request
     decoder := json.NewDecoder(request.Body)
@@ -142,11 +143,15 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
         return
     }
 
+	globals.MutexBlockedControl.Lock()
+	globals.CanalesBlockedControl[trabajoIO.PID].StopChan <- true // Stop the blocked control for this PID
+	globals.MutexBlockedControl.Unlock()
+
     // Mark IO as not occupied and clear process using it
     utils.MarkIOAsUnoccupied(trabajoIO.PuertoIO)
     globals.ProcesosUsandoIO[trabajoIO.PuertoIO] = 0
 
-    slog.Info(fmt.Sprintf("## PID: %d finalizó IO y pasa a READY", trabajoIO.PID))
+	slog.Info(fmt.Sprintf("## PID: %d finalizó IO", trabajoIO.PID))
 
     // Process next job in queue if any
     utils.ProcessNextJobInQueue(trabajoIO.NombreIO, trabajoIO.PuertoIO)

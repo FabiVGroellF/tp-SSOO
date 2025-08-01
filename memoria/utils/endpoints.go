@@ -65,7 +65,10 @@ func GetInstruccion(w http.ResponseWriter, r *http.Request) {
 	globals.MetricasPorProceso[pid] = metricas
 	globals.MutexMetricas.Unlock()
 
+	globals.MutexPseudocode.Lock()
     instrucciones, ok := globals.PseudocodeTable[pid]
+	globals.MutexPseudocode.Unlock()
+
     if !ok {
         http.Error(w, "PID no encontrado", http.StatusNotFound)
         return
@@ -91,7 +94,7 @@ func CargarPseudocodigo(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "JSON inválido", http.StatusBadRequest)
         return
     }
-
+	
 	instrucciones, nil := parsearArchivoPseudocodigo(req.NombreProceso)
 	if nil != nil {
 		http.Error(w, "Error al parsear el archivo de pseudocódigo", http.StatusInternalServerError)
@@ -99,7 +102,9 @@ func CargarPseudocodigo(w http.ResponseWriter, r *http.Request) {
 	}
 
     // Guardar instrucciones en la tabla
+	globals.MutexPseudocode.Lock()
 	globals.PseudocodeTable[req.PID] = instrucciones
+	globals.MutexPseudocode.Unlock()
 
     w.WriteHeader(http.StatusCreated)
 }
@@ -216,29 +221,39 @@ func FinalizarProceso(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "PID inválido", http.StatusBadRequest)
 		return
 	}
-
+	
+	globals.MutexPseudocode.Lock()
 	if _, exists := globals.PseudocodeTable[pid]; !exists {
 		http.Error(w, "Proceso no encontrado", http.StatusNotFound)
 		return
 	}
+	globals.MutexPseudocode.Unlock()
+
 	marcos := ObtenerTodosLosMarcos(pid)
-	if len(marcos) == 0 {
-		http.Error(w, "No se encontraron marcos para el PID especificado", http.StatusNotFound)
-		return
-	}
+	globals.MutexFrames.Lock()
 	for _, marco := range marcos {
 		globals.Frames[marco] = 0 // Liberar el marco
 	}
-
+	globals.MutexFrames.Unlock()
+	
+	globals.MutexPseudocode.Lock()
 	delete(globals.PseudocodeTable, pid)
-	delete(globals.TablasDePaginasPorProceso, pid)
+	globals.MutexPseudocode.Unlock()
 
+	globals.MutexTablasDePaginas.Lock()
+	delete(globals.TablasDePaginasPorProceso, pid)
+	globals.MutexTablasDePaginas.Unlock()
+
+
+	globals.MutexMetricas.Lock()
 	metricas := globals.MetricasPorProceso[pid]
+	globals.MutexMetricas.Unlock()
 
 	slog.Info(fmt.Sprintf("## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP: %d; Mem.Prin.: %d; Lec.Mem.: %d; Esc.Mem.: %d", pid, 
 	metricas.AccesoATablas, metricas.InstruccionesSolicitadas, 
 	metricas.BajadasASwap, metricas.SubidasAMemoria, 
 	metricas.LecturasAMemoria, metricas.EscriturasAMemoria))
+
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Proceso finalizado."))
 }
@@ -285,7 +300,6 @@ func DumpMemory(w http.ResponseWriter, r *http.Request) {
 		contenidoMarco := globals.Memoria[inicio:fin]
 		archivo.WriteString(fmt.Sprintf("Marco %d: %s\n", i, string(contenidoMarco)))
     }
-    
 
 
 	w.Header().Set("Content-Type", "application/octet-stream")
@@ -294,7 +308,6 @@ func DumpMemory(w http.ResponseWriter, r *http.Request) {
 
 func MandarAswap(w http.ResponseWriter, r *http.Request) {
 	// FUNCIÓN PARA MANDAR A SWAP
-	//TODO: SI EL TAMAÑO ES 0 OMITIR
 
 	time.Sleep(time.Millisecond * time.Duration(globals.MemoriaConfig.Memory_delay)) // Simula el delay de memoria
 	pidStr := r.URL.Query().Get("pid")
@@ -303,11 +316,15 @@ func MandarAswap(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "PID inválido", http.StatusBadRequest)
 		return
 	}
+
 	marcos := ObtenerTodosLosMarcos(pid)
 	if len(marcos) == 0 {
-		http.Error(w, "No se encontraron marcos para el PID especificado", http.StatusNotFound)
+		slog.Warn(fmt.Sprintf("No se encontraron marcos para el PID: %d", pid))
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("Proceso enviado a swap."))
 		return
 	}
+	globals.MutexSwap.Lock()
 	for _, marco := range marcos {
         inicio := marco * globals.MemoriaConfig.Page_size
         fin := inicio + globals.MemoriaConfig.Page_size
@@ -317,8 +334,11 @@ func MandarAswap(w http.ResponseWriter, r *http.Request) {
 		contenidoMarco := globals.Memoria[inicio:fin]
 		globals.Swap = append(globals.Swap, contenidoMarco...)
 		globals.ListaBloques = append(globals.ListaBloques, globals.BloqueStruct{FrameSwap: marco, PID: pid, SalioDeSwap: false})
+		globals.MutexFrames.Lock()
 		globals.Frames[marco] = 0
+		globals.MutexFrames.Unlock()
     }
+	globals.MutexSwap.Unlock()
 
 	archivo, err := os.OpenFile(globals.MemoriaConfig.Swapfile_path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
@@ -328,7 +348,9 @@ func MandarAswap(w http.ResponseWriter, r *http.Request) {
 	defer archivo.Close()
 	archivo.Write(globals.Swap)
 
+	globals.MutexTablasDePaginas.Lock()
 	delete(globals.TablasDePaginasPorProceso, pid)
+	globals.MutexTablasDePaginas.Unlock()
 
 	globals.MutexMetricas.Lock()
 	metricas := globals.MetricasPorProceso[pid]
@@ -362,12 +384,14 @@ func RecuperarDeSwap(w http.ResponseWriter, r *http.Request) {
 	
 	var contenidoProceso []byte
 
+	globals.MutexSwap.Lock()
 	for i, bloque := range globals.ListaBloques {
 		if bloque.PID == pid && !bloque.SalioDeSwap {
 			contenidoProceso  = append(contenidoProceso, globals.Swap[i*globals.MemoriaConfig.Page_size:(i+1)*globals.MemoriaConfig.Page_size]...)
 			globals.ListaBloques[i].SalioDeSwap = true
 		}
 	}
+	globals.MutexSwap.Unlock()
 	PasarAMemoria(pid, contenidoProceso, tamaño)
 	slog.Info(fmt.Sprintf("## PID: %d - Proceso recuperado de swap", pid))
 
@@ -379,4 +403,31 @@ func RecuperarDeSwap(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Proceso recuperado de swap."))
+}
+
+func HayEspacio(w http.ResponseWriter, r *http.Request) {
+	// FUNCIÓN PARA VERIFICAR SI HAY ESPACIO EN MEMORIA
+	tamanio_procesoSTR := r.URL.Query().Get("tamanio_proceso")
+	pidSTR := r.URL.Query().Get("pid")
+
+	tamanio, err := strconv.Atoi(tamanio_procesoSTR)
+	if err != nil {
+		http.Error(w, "Tamaño de proceso inválido", http.StatusBadRequest)
+		return
+	}
+	pid, err := strconv.Atoi(pidSTR)
+	if err != nil {
+		http.Error(w, "PID inválido", http.StatusBadRequest)
+		return
+	}
+
+	procesoInfo := ObtenerFramesNecesarios(tamanio, pid)
+	frames_libres := ObtenerFramesLibres()
+
+	if procesoInfo.FrameNecesarios <= frames_libres {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("Hay espacio suficiente en memoria para el proceso."))
+	} else {
+		http.Error(w, "No hay espacio suficiente en memoria", http.StatusInsufficientStorage)
+	}
 }

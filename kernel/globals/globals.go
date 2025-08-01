@@ -58,13 +58,23 @@ var MutexCpusActivas sync.Mutex
 // Mutex procesos
 var MutexPCB sync.Mutex
 var MutexIOs sync.Mutex
+// Mutex Bloqueados
+var MutexBlockedControl sync.Mutex
+
+var MutexTimestamps sync.Mutex
+
+var MutexEsperandoMemoria sync.Mutex
+var MutexRafagaCPU sync.Mutex
 
 // Semaforos para sincronizacion
-var CanalColaNew = make(chan int, 1)
+var CanalColaNew = make(chan int, 1)						// NO TOCAR
 var CanalColaReady = make(chan int)
-var CanalesCPUsControl = make(map[int]*CPUControl)
-var CanalProcesoFinalizado = make(chan bool, 10)
+var CanalMemoriaLibre = make(chan bool)
 var CanalEXIT = make(chan int)
+var CanalColaSuspReady = make(chan int)
+
+var CanalesCPUsControl = make(map[int]*CPUControl)
+var CanalesBlockedControl = make(map[int]*BlockedControl)
 
 // Lista de procesos activos, contiene solo PID de los procesos TODO: BORRAR?
 var ProcesosActivos []PCB
@@ -93,6 +103,10 @@ type CPUControl struct {
     StopChan chan bool
 }
 
+type BlockedControl struct {
+	StopChan chan bool
+}
+
 type SJFStruct struct {
 	PID int
 	EstimacionAnterior int64
@@ -103,3 +117,5 @@ type SJFStruct struct {
 var SJFQueue = make(map[int]SJFStruct)
 
 var RafagaCPU = make(map[int]int64)
+
+var EsperandoMemoria bool = false
