@@ -59,7 +59,7 @@ func EscribirCache(dirLogicaSTR string, datos string) int {
     return -1 // Return -1 if the page is not found in the cache
 }
    
-func InsertarPaginaACache(dirLogicaSTR string, contenido []byte, direccionFisica int, pid int) {
+func InsertarPaginaACache(dirLogicaSTR string, direccionFisica int, pid int) {
 	// Paso 1: ¿Hay lugar libre?
     time.Sleep(time.Duration(globals.CpuConfig.Cache_delay) * time.Millisecond)
     dirLogica, err := strconv.Atoi(dirLogicaSTR)
@@ -73,6 +73,25 @@ func InsertarPaginaACache(dirLogicaSTR string, contenido []byte, direccionFisica
         slog.Debug("Cache en 0, saltando de InsertarPaginaACache")
         return
     }
+
+    urlPage := fmt.Sprintf("http://%s:%d/leer?pid=%d&direccion=%d&tamaño=%d", 
+			globals.CpuConfig.Ip_mem, globals.CpuConfig.Port_mem, 
+			pid, direccionFisica, globals.Mmu.PageSize)
+
+    respPage := utils_globales.EnviarGetRequest(urlPage)
+    defer respPage.Body.Close()
+
+    if respPage.StatusCode != http.StatusOK {
+        slog.Error(fmt.Sprintf("Error al leer página de memoria desde InsertarPaginaACache: %s", respPage.Status))
+        return
+    }
+
+    var respPageData globals.ReadResponse
+    if err := json.NewDecoder(respPage.Body).Decode(&respPageData); err != nil {
+        slog.Error("Error al decodificar página en InsertarPaginaACache", slog.String("error", err.Error()))
+        return
+    }
+    contenido := []byte(respPageData.Datos)
 
 	for i := range globals.Cache.Entradas {
 		if !globals.Cache.Entradas[i].Valido {

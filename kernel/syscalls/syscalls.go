@@ -59,11 +59,10 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 // Syscalls de Entrada Salida
 
 func IO(name string, time int, cpuId int, pid int) {
-	globals.MutexIOs.Lock()
-	defer globals.MutexIOs.Unlock()
-
 	ioEncontrado := false
     var ioDevice globals_structs.DatosIO
+	globals.MutexIOs.Lock()
+	defer globals.MutexIOs.Unlock()
     
     for _, io := range globals.IOsActivas {
 		if io.Nombre == name {

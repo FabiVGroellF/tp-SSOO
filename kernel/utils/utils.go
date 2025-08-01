@@ -321,7 +321,7 @@ func PmcpLargoPlazo(){
 	for {
 		// Espera a que haya procesos en la cola de NEW
 		<-globals.CanalColaNew
-		slog.Debug("Planificador de Largo Plazo: Procesando cola de NEW")
+		slog.Info("Planificador de Largo Plazo: Procesando cola de NEW")
 
 		globals.MutexNew.Lock()
 		sort.Slice(globals.ColaNew, func(i, j int) bool {
@@ -386,6 +386,7 @@ func PmcpLargoPlazo(){
 				}
 			}
 		}
+		slog.Info("Planificador de Largo Plazo: Finalizado procesamiento de cola de NEW")
 	}
 }
 
@@ -957,7 +958,7 @@ func MoveProcessToReady(pid int) {
 			// Signal that there's a new process in SUSP.READY
 			globals.CanalColaNew <- 1
             
-            slog.Debug(fmt.Sprintf("## PID: %d moved from SUSP.BLOCKED to SUSP.READY", pid))
+            slog.Info(fmt.Sprintf("## PID: %d moved from SUSP.BLOCKED to SUSP.READY", pid))
             return
         }
     }
