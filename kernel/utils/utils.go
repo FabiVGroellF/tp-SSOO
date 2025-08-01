@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"log/slog"
 	"net/http"
 	"os"
@@ -209,7 +208,7 @@ func DesactivarIO(datosIo globals_structs.DatosIO) {
 		
 	}
 
-	log.Printf("IO desactivada correctamente: %s", datosIo.Nombre)
+	slog.Info(fmt.Sprintf("IO desactivada correctamente: %s", datosIo.Nombre))
 }
 
 func BuscarIo(nombre string) (globals_structs.DatosIO, bool) {
@@ -272,7 +271,16 @@ func FifoLargoPlazo(){
 			} else {
 				slog.Info(fmt.Sprintf("## PID: %d - No hay suficiente espacio en memoria, esperando que finalice un proceso", pcb.PID))
 				go func() {
-					<-globals.CanalMemoriaLibre															// Esperar a que se haya liberado memoria
+					globals.MutexEsperandoMemoria.Lock()
+					globals.EsperandoMemoria = true
+					globals.MutexEsperandoMemoria.Unlock()
+
+					<-globals.CanalMemoriaLibre														// Esperar a que se haya liberado memoria
+
+					globals.MutexEsperandoMemoria.Lock()
+					globals.EsperandoMemoria = false
+					globals.MutexEsperandoMemoria.Unlock()
+					
 					globals.CanalColaNew <- 1															// Reintentar procesar la cola de NEW
 				}()
 			}
@@ -291,7 +299,16 @@ func FifoLargoPlazo(){
 				} else {
 					slog.Info(fmt.Sprintf("## PID: %d - No hay suficiente espacio en memoria, esperando que finalice un proceso", pcb.PID))
 					go func() {
-						<-globals.CanalMemoriaLibre															// Esperar a que se haya liberado memoria
+						globals.MutexEsperandoMemoria.Lock()
+						globals.EsperandoMemoria = true
+						globals.MutexEsperandoMemoria.Unlock()
+	
+						<-globals.CanalMemoriaLibre														// Esperar a que se haya liberado memoria
+	
+						globals.MutexEsperandoMemoria.Lock()
+						globals.EsperandoMemoria = false
+						globals.MutexEsperandoMemoria.Unlock()
+						
 						globals.CanalColaNew <- 1															// Reintentar procesar la cola de NEW
 					}()
 				}
@@ -326,7 +343,16 @@ func PmcpLargoPlazo(){
 			} else {
 				slog.Info(fmt.Sprintf("## PID: %d - No hay suficiente espacio en memoria, esperando que finalice un proceso", pcb.PID))
 				go func() {
-					<-globals.CanalMemoriaLibre															// Esperar a que se haya liberado memoria
+					globals.MutexEsperandoMemoria.Lock()
+					globals.EsperandoMemoria = true
+					globals.MutexEsperandoMemoria.Unlock()
+
+					<-globals.CanalMemoriaLibre														// Esperar a que se haya liberado memoria
+
+					globals.MutexEsperandoMemoria.Lock()
+					globals.EsperandoMemoria = false
+					globals.MutexEsperandoMemoria.Unlock()
+					
 					globals.CanalColaNew <- 1															// Reintentar procesar la cola de NEW
 				}()
 			}
@@ -345,7 +371,16 @@ func PmcpLargoPlazo(){
 				} else {
 					slog.Info(fmt.Sprintf("## PID: %d - No hay suficiente espacio en memoria, esperando que finalice un proceso", pcb.PID))
 					go func() {
-						<-globals.CanalMemoriaLibre															// Esperar a que se haya liberado memoria
+						globals.MutexEsperandoMemoria.Lock()
+						globals.EsperandoMemoria = true
+						globals.MutexEsperandoMemoria.Unlock()
+
+						<-globals.CanalMemoriaLibre														// Esperar a que se haya liberado memoria
+
+						globals.MutexEsperandoMemoria.Lock()
+						globals.EsperandoMemoria = false
+						globals.MutexEsperandoMemoria.Unlock()
+						
 						globals.CanalColaNew <- 1															// Reintentar procesar la cola de NEW
 					}()
 				}
@@ -501,8 +536,11 @@ func ejecutarProceso(pcb globals.PCB) {
     control := &globals.CPUControl{StopChan: make(chan bool, 1)}
     globals.CanalesCPUsControl[cpu.Id] = control
     globals.MutexCPUsControl.Unlock()
-
+	
+	globals.MutexRafagaCPU.Lock()
 	globals.RafagaCPU[pcb.PID] = time.Now().UnixMilli()
+	globals.MutexRafagaCPU.Unlock()
+
 	go CicloInstruccionCpu(pcb, cpu, control.StopChan)
 }
 
@@ -672,6 +710,13 @@ func SuspenderProceso(pcb globals.PCB) {
 	defer r.Body.Close()
 	if r.StatusCode != http.StatusOK {
 		slog.Error(fmt.Sprintf("Error al mandar a swap el proceso %d: %s", pcb.PID, r.Status))
+		bodyBytes, err := io.ReadAll(r.Body)
+		if err != nil {
+			// Handle read error
+			return
+		}
+		errorMsg := string(bodyBytes)
+		slog.Error(fmt.Sprintf("Error: %d - %s\n", r.StatusCode, errorMsg))
 		os.Exit(1)
 	}
 	slog.Debug(fmt.Sprintf("Proceso %d suspendido y enviado a swap", pcb.PID))
@@ -691,14 +736,14 @@ func CambiarSuspReadyAReady(pcb globals.PCB) {
 		slog.Error(fmt.Sprintf("Error al recuperar el proceso %d de swap: %s", pcb.PID, r.Status))
 		os.Exit(1)
 	}
+	globals.MutexSuspReady.Lock()
 	for i, p := range globals.ColaSuspReady {
 		if p.PID == pcb.PID {
-			globals.MutexSuspReady.Lock()
 			globals.ColaSuspReady = append(globals.ColaSuspReady[:i], globals.ColaSuspReady[i+1:]...)
-			globals.MutexSuspReady.Unlock()
 			break
 		}
 	}
+	globals.MutexSuspReady.Unlock()
 
 	globals.MutexReady.Lock()
 	globals.ColaReady = append(globals.ColaReady, pcb)
@@ -751,21 +796,24 @@ func BuscarRafagaMasCorta() globals.PCB {
 func ActualizarRafagaCPU(pid int) {
 	// Actualizar la rafaga CPU del proceso en la cola SJF
 	globals.MutexSJFQueue.Lock()
+	defer globals.MutexSJFQueue.Unlock()
 
-	ahora := time.Now().UnixMilli()
-    // Si existe un timestamp para el estado anterior, calculamos el tiempo transcurrido
-    if timestamp, ok := globals.RafagaCPU[pid]; ok {
+    ahora := time.Now().UnixMilli()
+    
+    // Protect the read from globals.RafagaCPU
+    globals.MutexRafagaCPU.Lock()
+    timestamp, ok := globals.RafagaCPU[pid]
+    globals.MutexRafagaCPU.Unlock()
+    
+    if ok {
         tiempoTranscurrido := ahora - timestamp
-        // Sumamos el tiempo transcurrido a la métrica acumulada
-		globals.SJFQueue[pid] = globals.SJFStruct{
-			PID: globals.SJFQueue[pid].PID,
-			EstimacionAnterior: globals.SJFQueue[pid].EstimacionAnterior,
-			RafagaCPU: tiempoTranscurrido,
-			EstimadoSiguiente: globals.SJFQueue[pid].EstimadoSiguiente,	
-		}
-	}
-
-	globals.MutexSJFQueue.Unlock()
+        globals.SJFQueue[pid] = globals.SJFStruct{
+            PID: globals.SJFQueue[pid].PID,
+            EstimacionAnterior: globals.SJFQueue[pid].EstimacionAnterior,
+            RafagaCPU: tiempoTranscurrido,
+            EstimadoSiguiente: globals.SJFQueue[pid].EstimadoSiguiente,    
+        }
+    }
 }
 
 func BuscaRafagaMasLarga() (globals.PCB, int64){

@@ -94,7 +94,7 @@ func CargarPseudocodigo(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "JSON inválido", http.StatusBadRequest)
         return
     }
-
+	
 	instrucciones, nil := parsearArchivoPseudocodigo(req.NombreProceso)
 	if nil != nil {
 		http.Error(w, "Error al parsear el archivo de pseudocódigo", http.StatusInternalServerError)
@@ -221,11 +221,14 @@ func FinalizarProceso(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "PID inválido", http.StatusBadRequest)
 		return
 	}
-
+	
+	globals.MutexPseudocode.Lock()
 	if _, exists := globals.PseudocodeTable[pid]; !exists {
 		http.Error(w, "Proceso no encontrado", http.StatusNotFound)
 		return
 	}
+	globals.MutexPseudocode.Unlock()
+
 	marcos := ObtenerTodosLosMarcos(pid)
 	globals.MutexFrames.Lock()
 	for _, marco := range marcos {
@@ -313,9 +316,12 @@ func MandarAswap(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "PID inválido", http.StatusBadRequest)
 		return
 	}
+
 	marcos := ObtenerTodosLosMarcos(pid)
 	if len(marcos) == 0 {
-		http.Error(w, "No se encontraron marcos para el PID especificado", http.StatusNotFound)
+		slog.Warn(fmt.Sprintf("No se encontraron marcos para el PID: %d", pid))
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("Proceso enviado a swap."))
 		return
 	}
 	globals.MutexSwap.Lock()

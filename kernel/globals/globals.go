@@ -63,6 +63,9 @@ var MutexBlockedControl sync.Mutex
 
 var MutexTimestamps sync.Mutex
 
+var MutexEsperandoMemoria sync.Mutex
+var MutexRafagaCPU sync.Mutex
+
 // Semaforos para sincronizacion
 var CanalColaNew = make(chan int, 1)						// NO TOCAR
 var CanalColaReady = make(chan int)
@@ -115,4 +118,4 @@ var SJFQueue = make(map[int]SJFStruct)
 
 var RafagaCPU = make(map[int]int64)
 
-var EsperandoMemoria = false
+var EsperandoMemoria bool = false

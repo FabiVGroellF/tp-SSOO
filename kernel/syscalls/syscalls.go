@@ -18,8 +18,8 @@ func INIT_PROC(filepath string, tamanio int) {
 func EXIT(pid int, cpuId int, estaBloqueado bool) {
 	// Identificar el proceso que hizo la syscall
 	// Avisar a memoria que se finalizo el proceso
-	pcb := utils.RegistrarCambioEstado(pid, "EXEC", "EXIT")
 	if !estaBloqueado {
+		utils.RegistrarCambioEstado(pid, "EXEC", "EXIT")
 		utils.LiberarCpu(cpuId)
 
 		globals.MutexExec.Lock()
@@ -31,6 +31,9 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 			}
 		}
 	}
+	globals.MutexPCB.Lock()
+	pcb := globals.Procesos[pid]
+	globals.MutexPCB.Unlock()
 	utils.FinalizarProceso(pcb)
 
 	globals.CanalColaReady <- 1
@@ -43,7 +46,11 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 	pcb.ME["SUSP.READY"], pcb.MT["SUSP.READY"], 
 	pcb.ME["SUSP.BLOCKED"], pcb.MT["SUSP.BLOCKED"]))
 
-	globals.CanalMemoriaLibre <- true
+	globals.MutexEsperandoMemoria.Lock()
+	if globals.EsperandoMemoria {
+		globals.CanalMemoriaLibre <- true
+	}
+	globals.MutexEsperandoMemoria.Unlock()
 
 	slog.Info(fmt.Sprintf("## PID: %d - Finaliza el proceso", pid))
 
