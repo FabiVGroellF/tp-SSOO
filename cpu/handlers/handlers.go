@@ -40,7 +40,7 @@ func (r ReadHandler) Ejecutar(pc int, pid int, nombre string, args []string) (in
 			pageAddr := direccion - (direccion % globals.Mmu.PageSize)
 			
 			// Insert the whole page into cache
-			utils.InsertarPaginaACache(strconv.Itoa(pageAddr), pageAddr, pid)
+			utils.InsertarPaginaACache(args[0], pageAddr, pid)
 
 			cacheContenido, direccion, pagina := utils.LeerCache(args[0], tamaño)
 			if cacheContenido == nil {
