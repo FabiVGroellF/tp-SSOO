@@ -157,7 +157,7 @@ func main() {
         if err != nil || d.IsDir() || filepath.Ext(path) != ".json" {
             return nil
         }
-        return updateFileKERNEL(path, cpuIP)
+        return updateFileKERNEL(path, kernelIP)
     }
 
     err = filepath.WalkDir(utilsPath, walkFnKernel)
@@ -170,7 +170,7 @@ func main() {
         if err != nil || d.IsDir() || filepath.Ext(path) != ".json" {
             return nil
         }
-        return updateFileMEMORIA(path, cpuIP)
+        return updateFileMEMORIA(path, memoriaIP)
     }
 
     err = filepath.WalkDir(utilsPath, walkFnMemoria)
