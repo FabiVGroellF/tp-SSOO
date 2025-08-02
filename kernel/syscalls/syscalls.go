@@ -93,7 +93,6 @@ func IO(name string, time int, cpuId int, pid int) {
 		}
         
         stopchan := utils.CambiarExecABlocked(pcb, cpuId)
-		globals.CanalColaReady <- 1
         go utils.VerificarTiempoSuspension(pid, stopchan)
 
         url := fmt.Sprintf("http://%s:%d/iniciar_io", ioDevice.Ip, ioDevice.Puerto)
@@ -117,7 +116,6 @@ func IO(name string, time int, cpuId int, pid int) {
         
         stopchan := utils.CambiarExecABlocked(pcb, cpuId)
 		go utils.VerificarTiempoSuspension(pid, stopchan)
-		globals.CanalColaReady <- 1
 
         slog.Info(fmt.Sprintf("## PID: %d - Bloqueado por IO: %s", pid, name))
         return

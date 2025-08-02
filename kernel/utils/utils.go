@@ -121,11 +121,13 @@ func CargarCodigo(pcb globals.PCB) {
 }
 
 func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU, stopChan chan bool) {
+	globals.MutexesCPU[datosCpu.Id].Lock()
 	for {
 		select {
 			case <-stopChan:
 				slog.Debug(fmt.Sprintf("CPU: %d detuvo su ejecución", datosCpu.Id))
 				globals.CanalColaReady <- 1
+				globals.MutexesCPU[datosCpu.Id].Unlock()
 				return
 			default:	
 		}
