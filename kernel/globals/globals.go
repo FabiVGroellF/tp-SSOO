@@ -66,6 +66,8 @@ var MutexTimestamps sync.Mutex
 var MutexEsperandoMemoria sync.Mutex
 var MutexRafagaCPU sync.Mutex
 
+var MutexesCPU map[int]*sync.Mutex
+
 // Semaforos para sincronizacion
 var CanalColaNew = make(chan int, 1)						// NO TOCAR
 var CanalColaReady = make(chan int)
