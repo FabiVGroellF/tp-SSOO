@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"sync"
 
 	//"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/syscalls"
 	"github.com/sisoputnfrba/tp-2025-1c-RAMFM/kernel/globals"
@@ -59,6 +60,8 @@ func ConectarCPU(w http.ResponseWriter, request *http.Request){
 	}
 
 	globals.CPUsActivas = append(globals.CPUsActivas, datosCPU)
+
+	globals.MutexesCPU[datosCPU.Id] = &sync.Mutex{} // Inicializar el mutex para esta CPU
 
 	slog.Debug(fmt.Sprintf("Datos CPU recibidos: ID: %d, IP: %s, Puerto: %d", datosCPU.Id, datosCPU.Ip, datosCPU.Puerto))
 	w.WriteHeader(http.StatusCreated)
@@ -160,6 +163,7 @@ func TrabajoIOFinalizado(w http.ResponseWriter, request *http.Request) {
     // Move the finished process to the appropriate READY queue
     utils.MoveProcessToReady(trabajoIO.PID)
 
+	slog.Info(fmt.Sprintf("## PID: %d - ENVIANDO FIN POR HTTP", trabajoIO.PID))
     w.WriteHeader(http.StatusOK)
 }
 

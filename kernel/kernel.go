@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"sync"
 
 	//"time"
 
@@ -55,7 +56,8 @@ func main() {
 
 func IniciarPlanificadores(args []string) {
 	// Agregar el nuevo proceso a la lista de procesos activos
-
+	globals.MutexesCPU = make(map[int]*sync.Mutex)
+	
 	tamanio, err := strconv.Atoi(args[2])
 	utils.CrearPCB(args[1], tamanio)
 	if err != nil {

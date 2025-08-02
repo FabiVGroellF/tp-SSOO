@@ -1,5 +1,5 @@
 {
-    "ip_memory": "192.168.100.23",
+    "ip_memory": "127.0.0.3",
     "port_memory": 8082,
     "scheduler_algorithm": "SRT",
     "ready_ingress_algorithm": "FIFO",
@@ -8,5 +8,5 @@
     "suspension_time": 120000,
     "log_level": "INFO",
     "port_kernel": 8080,
-    "ip_kernel": "192.168.100.23"
+    "ip_kernel": "127.0.0.2"
 }

@@ -121,11 +121,13 @@ func CargarCodigo(pcb globals.PCB) {
 }
 
 func CicloInstruccionCpu(pcb globals.PCB, datosCpu globals_structs.DatosCPU, stopChan chan bool) {
+	globals.MutexesCPU[datosCpu.Id].Lock()
 	for {
 		select {
 			case <-stopChan:
 				slog.Debug(fmt.Sprintf("CPU: %d detuvo su ejecución", datosCpu.Id))
 				globals.CanalColaReady <- 1
+				globals.MutexesCPU[datosCpu.Id].Unlock()
 				return
 			default:	
 		}
@@ -607,12 +609,13 @@ func LiberarCpu(cpuId int) {
 		globals.MutexCpusActivas.Lock()
         for i, cpu := range globals.CPUsActivas {
             if cpu.Id == cpuId {
-                cpu.Ocupado = false // Marcar la CPU como libre
-                globals.CPUsActivas[i] = cpu // Actualizar la CPU en el array
                 
                 url := fmt.Sprintf("http://%s:%d/desalojar", cpu.Ip, cpu.Puerto)
                 response := utils_globales.EnviarGetRequest(url)
 				defer response.Body.Close()
+
+				cpu.Ocupado = false // Marcar la CPU como libre
+                globals.CPUsActivas[i] = cpu // Actualizar la CPU en el array
 
                 slog.Debug(fmt.Sprintf("CPU %d liberada", cpuId))
 				globals.MutexCpusActivas.Unlock()
@@ -873,6 +876,7 @@ func MarkIOAsUnoccupied(puertoIO int) {
 // processNextJobInQueue processes the next job in the IO queue if any
 func ProcessNextJobInQueue(nombreIO string, puertoIO int) {
     if len(globals.ProcesosEsperandoIO[nombreIO]) == 0 {
+		slog.Info(fmt.Sprintf("No hay procesos esperando IO en %s", nombreIO))
         return
     }
 
@@ -892,6 +896,8 @@ func ProcessNextJobInQueue(nombreIO string, puertoIO int) {
             slog.Error(fmt.Sprintf("Error al codificar el trabajo de IO: %v", err))
             return
         }
+
+		slog.Info(fmt.Sprintf("## Sacando de la cola, Iniciando IO en %s para el proceso %d", nombreIO, procesoSiguiente.PID))
         
         r:= utils_globales.EnviarPostRequest(url, body)
         defer r.Body.Close()
