@@ -49,6 +49,8 @@ func EXIT(pid int, cpuId int, estaBloqueado bool) {
 	globals.MutexEsperandoMemoria.Lock()
 	if globals.EsperandoMemoria {
 		globals.CanalMemoriaLibre <- true
+	} else {
+		globals.CanalColaNew <- 1 // Notificar que hay un nuevo proceso en NEW
 	}
 	globals.MutexEsperandoMemoria.Unlock()
 
@@ -127,7 +129,6 @@ func Dump_memory(pid int, cpuId int) {
 	// Enviar un mensaje a memoria para que realice un dump de la memoria
 	pcb := utils.RegistrarCambioEstado(pid, "EXEC", "BLOCKED")
 	stopchan := utils.CambiarExecABlocked(pcb, cpuId)
-	globals.CanalColaReady <- 1
 	go utils.VerificarTiempoSuspension(pid, stopchan)
 
 	url := fmt.Sprintf("http://%s:%d/dump_memory?pid=%d", globals.KernelConfig.Ip_mem, globals.KernelConfig.Port_mem, pid)

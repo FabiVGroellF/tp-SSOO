@@ -876,6 +876,7 @@ func MarkIOAsUnoccupied(puertoIO int) {
 // processNextJobInQueue processes the next job in the IO queue if any
 func ProcessNextJobInQueue(nombreIO string, puertoIO int) {
     if len(globals.ProcesosEsperandoIO[nombreIO]) == 0 {
+		slog.Info(fmt.Sprintf("No hay procesos esperando IO en %s", nombreIO))
         return
     }
 
@@ -895,6 +896,8 @@ func ProcessNextJobInQueue(nombreIO string, puertoIO int) {
             slog.Error(fmt.Sprintf("Error al codificar el trabajo de IO: %v", err))
             return
         }
+
+		slog.Info(fmt.Sprintf("## Sacando de la cola, Iniciando IO en %s para el proceso %d", nombreIO, procesoSiguiente.PID))
         
         r:= utils_globales.EnviarPostRequest(url, body)
         defer r.Body.Close()
