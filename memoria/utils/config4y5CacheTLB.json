@@ -9,6 +9,6 @@
     "swapfile_path": "./swap/swapfile.bin",
     "swap_delay": 5000,
     "log_level": "INFO",
-    "dump_path": "./dump_files/",
+    "dump_path": "./dump_files",
     "scripts_path": "../kernel/"
 }
